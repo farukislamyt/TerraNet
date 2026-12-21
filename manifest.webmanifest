@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "TerraNet — Local communication",
+  "short_name": "TerraNet",
+  "description": "A local-first communication workspace for nearby devices.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "./assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
