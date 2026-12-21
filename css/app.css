@@ -42,3 +42,16 @@
 .message-compose .primary-button{min-height:40px}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:700px){.peer-panel,.message-panel{padding:16px}.pair-grid{grid-template-columns:1fr}.pair-step p{min-height:0}.peer-panel .panel-heading,.message-panel .panel-heading{align-items:flex-start;gap:10px}.pair-footer{align-items:flex-start}.message-log{height:210px}}
+
+
+/* QR-based local device pairing */
+.qr-output{margin-top:12px;min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px dashed var(--line);border-radius:12px;background:var(--bg);color:var(--muted);font-size:10px;text-align:center;overflow:hidden}
+.qr-output canvas{display:block;max-width:100%;border-radius:4px;background:#fff;padding:4px}
+.qr-output p{margin:0;line-height:1.5}
+.scan-button{margin:0 0 8px}
+.scanner-dialog{width:min(92vw,520px);max-width:520px;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);box-shadow:0 24px 80px #0008}
+.scanner-dialog::backdrop{background:#050a13cc;backdrop-filter:blur(5px)}
+.scanner-card{padding:20px}
+.scanner-card h2{font-size:18px;margin:0}
+.scanner-card video{display:block;width:100%;max-height:55vh;min-height:180px;object-fit:cover;border-radius:12px;background:#050a13}
+@media(max-width:640px){.scanner-card{padding:15px}.qr-output canvas{width:min(100%,280px)!important;height:auto!important}}
