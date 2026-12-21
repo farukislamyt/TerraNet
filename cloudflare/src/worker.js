@@ -41,7 +41,7 @@ export default {
     if (action === "connect" && request.headers.get("Upgrade") === "websocket") {
       const role = url.searchParams.get("role"), token = url.searchParams.get("token");
       if (!["host", "guest"].includes(role) || !token) return json({ error: "Invalid session." }, 400);
-      return stub.fetch(new Request("https://room.internal/connect?role=" + role + "&token=" + encodeURIComponent(token), { method: "GET", headers: request.headers }));
+      return stub.fetch(request);
     }
     if (request.method === "DELETE") {
       let body = {};
@@ -102,7 +102,7 @@ export class TerraRoom extends DurableObject {
       }
       return json({ ok: true });
     }
-    if (url.pathname === "/connect" && request.headers.get("Upgrade") === "websocket") {
+    if (url.pathname.endsWith("/connect") && request.headers.get("Upgrade") === "websocket") {
       const role = url.searchParams.get("role"), token = url.searchParams.get("token"), room = await this.readRoom();
       if (!room.hostToken || room.closed || !["host", "guest"].includes(role) || room[role + "Token"] !== token) {
         return json({ error: "Network session is invalid or closed." }, 403);
