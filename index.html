@@ -14,7 +14,7 @@
   <header class="topbar">
     <a class="brand" href="./" aria-label="TerraNet home"><span class="brand-mark">T</span><span>TerraNet</span></a>
     <div class="top-actions">
-      <span class="connection"><i id="connection-dot"></i><span id="connection-label">Checking connection</span></span>
+      <span class="connection"><i id="connection-dot"></i><span id="connection-label">Checking network</span></span>
       <button class="icon-button" id="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme">◐</button>
       <button class="menu-button" id="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
     </div>
@@ -24,29 +24,75 @@
       <p class="eyebrow">WORKSPACE</p>
       <nav aria-label="Main navigation">
         <a class="nav-link active" href="#overview">⌂ <span>Overview</span></a>
-        <a class="nav-link" href="#messages">▤ <span>Messages</span><small>Planned</small></a>
+        <a class="nav-link" href="#connect">⌁ <span>Connect device</span></a>
+        <a class="nav-link" href="#messages">▤ <span>Messages</span></a>
         <a class="nav-link" href="#calls">◉ <span>Calls</span><small>Planned</small></a>
         <a class="nav-link" href="#sharing">⇧ <span>File sharing</span><small>Planned</small></a>
       </nav>
       <div class="sidebar-note"><span class="status-pill">LOCAL FIRST</span><p>Your devices. Your network. No account required.</p></div>
-      <p class="sidebar-foot">TerraNet · Early foundation</p>
+      <p class="sidebar-foot">TerraNet · Peer connection preview</p>
     </aside>
     <main id="overview" class="main-content">
       <section class="welcome">
-        <div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Your local network,<br><span>connected.</span></h1><p class="intro">A simple starting point for secure, peer-to-peer communication between nearby devices.</p></div>
+        <div><p class="eyebrow">PRIVATE BY DESIGN</p><h1>Your local network,<br><span>connected.</span></h1><p class="intro">Connect nearby devices directly. No account and no central messaging server.</p></div>
         <div class="welcome-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="core">T</div><span class="node node-a"></span><span class="node node-b"></span><span class="node node-c"></span></div>
       </section>
-      <section class="section-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>Choose how to connect</h2></div><span class="muted">Phase 1 · Interface foundation</span></section>
+
+      <section class="peer-panel" id="connect">
+        <div class="panel-heading">
+          <div><p class="eyebrow">DIRECT DEVICE CONNECTION</p><h2>Pair another device</h2></div>
+          <span class="peer-status" id="peer-state" data-state="closed"><i></i><span>Not connected</span></span>
+        </div>
+        <p class="peer-intro">Use one device to create an offer. On the second device, paste that offer to create an answer. Exchange the answer to finish pairing.</p>
+        <div class="pair-grid">
+          <section class="pair-step">
+            <span class="step-number">01 · DEVICE A</span>
+            <h3>Create connection offer</h3>
+            <p>On the first device, create a code and share it with the other device.</p>
+            <button class="primary-button" id="create-offer" type="button">Create offer</button>
+            <label for="local-code" class="field-label">Your connection code</label>
+            <textarea id="local-code" rows="5" readonly placeholder="Your offer or answer will appear here"></textarea>
+            <button class="secondary-button" id="copy-code" type="button" disabled>Copy connection code</button>
+          </section>
+          <section class="pair-step">
+            <span class="step-number">02 · DEVICE B</span>
+            <h3>Receive and answer</h3>
+            <p>Paste the offer from Device A here. Then send the generated answer back to Device A.</p>
+            <label for="remote-offer" class="field-label">Offer from the other device</label>
+            <textarea id="remote-offer" rows="5" placeholder="Paste the TerraNet offer code"></textarea>
+            <button class="primary-button" id="accept-offer" type="button">Create answer</button>
+            <label for="remote-answer" class="field-label">Answer from the other device</label>
+            <textarea id="remote-answer" rows="4" placeholder="Device A: paste the answer here"></textarea>
+            <button class="secondary-button" id="apply-answer" type="button">Apply answer</button>
+          </section>
+        </div>
+        <div class="pair-footer"><span> <strong>Local network:</strong> Keep both devices on the same Wi-Fi / LAN for this first release.</span><button class="text-button" id="disconnect-peer" type="button" disabled>Disconnect</button></div>
+        <p class="security-note">Connection codes contain network connection details. Share them only with the intended device through a private channel. This first version does not verify peer identity; compare codes through a trusted channel.</p>
+      </section>
+
+      <section class="message-panel" id="messages">
+        <div class="panel-heading"><div><p class="eyebrow">PEER-TO-PEER DATA CHANNEL</p><h2>Messages</h2></div><span class="muted">Text only · Direct connection</span></div>
+        <div class="message-log" id="message-log" role="log" aria-live="polite" aria-label="Conversation">
+          <div class="empty-messages" id="empty-messages"><span>▤</span><strong>No messages yet</strong><small>Pair a device to start a direct conversation.</small></div>
+        </div>
+        <form class="message-compose" id="message-form">
+          <label class="visually-hidden" for="message-input">Write a message</label>
+          <textarea id="message-input" rows="2" maxlength="4000" placeholder="Connect a device before sending a message…" disabled></textarea>
+          <button class="primary-button" id="send-message" type="submit" disabled>Send</button>
+        </form>
+      </section>
+
+      <section class="section-heading"><div><p class="eyebrow">YOUR WORKSPACE</p><h2>More ways to connect</h2></div><span class="muted">In development</span></section>
       <section class="feature-grid">
-        <article class="feature-card" id="messages"><div class="feature-icon purple">▤</div><span class="card-tag">COMING NEXT</span><h3>Messages</h3><p>Exchange text directly between paired devices using a peer-to-peer data channel.</p><a href="#roadmap">View roadmap <span>→</span></a></article>
-        <article class="feature-card" id="calls"><div class="feature-icon blue">◉</div><span class="card-tag">COMING NEXT</span><h3>Audio & video</h3><p>Plan private real-time conversations with WebRTC media streams.</p><a href="#roadmap">View roadmap <span>→</span></a></article>
-        <article class="feature-card" id="sharing"><div class="feature-icon green">⇧</div><span class="card-tag">COMING NEXT</span><h3>File sharing</h3><p>Prepare to transfer documents directly between connected peers.</p><a href="#roadmap">View roadmap <span>→</span></a></article>
+        <article class="feature-card" id="calls"><div class="feature-icon blue">◉</div><span class="card-tag">PLANNED</span><h3>Audio & video</h3><p>Private real-time conversations with WebRTC media streams.</p></article>
+        <article class="feature-card" id="sharing"><div class="feature-icon green">⇧</div><span class="card-tag">PLANNED</span><h3>File sharing</h3><p>Transfer documents directly between connected peers.</p></article>
+        <article class="feature-card"><div class="feature-icon purple">⌁</div><span class="card-tag">PLANNED</span><h3>Quick pairing</h3><p>QR-based exchange to make device setup easier.</p></article>
       </section>
       <section class="lower-grid">
-        <article class="panel"><div class="panel-heading"><div><p class="eyebrow">NETWORK STATUS</p><h3>This device</h3></div><span class="live-indicator">● Live</span></div><div class="status-row"><span>Internet connection</span><strong id="network-state">Checking…</strong></div><div class="status-row"><span>Application mode</span><strong>Local-first</strong></div><div class="status-row"><span>Identity</span><strong>Anonymous</strong></div><div class="status-row"><span>Paired peers</span><strong>0 devices</strong></div></article>
-        <article class="panel" id="roadmap"><p class="eyebrow">DEVELOPMENT ROADMAP</p><h3>Built in clear phases</h3><ol class="roadmap"><li class="done"><span>01</span><div><strong>Progressive web app</strong><small>Responsive shell, install support and offline cache</small></div><b>Ready</b></li><li class="current"><span>02</span><div><strong>Peer pairing</strong><small>Manual QR / connection-code signaling</small></div><b>Next</b></li><li><span>03</span><div><strong>Real-time communication</strong><small>WebRTC messaging, audio and video</small></div></li><li><span>04</span><div><strong>Secure file transfer</strong><small>Peer-to-peer document exchange</small></div></li></ol></article>
+        <article class="panel"><div class="panel-heading"><div><p class="eyebrow">NETWORK STATUS</p><h3>This device</h3></div><span class="live-indicator">● Live</span></div><div class="status-row"><span>Network availability</span><strong id="network-state">Checking…</strong></div><div class="status-row"><span>Application mode</span><strong>Local-first</strong></div><div class="status-row"><span>Identity</span><strong>Anonymous</strong></div><div class="status-row"><span>Peer connection</span><strong id="peer-summary">Disconnected</strong></div></article>
+        <article class="panel"><p class="eyebrow">PHASE 3 ROADMAP</p><h3>Peer communication</h3><ol class="roadmap"><li class="done"><span>01</span><div><strong>Progressive web app</strong><small>Responsive shell and offline cache</small></div><b>Ready</b></li><li class="current"><span>02</span><div><strong>Manual device pairing</strong><small>WebRTC offer / answer exchange</small></div><b>Preview</b></li><li class="current"><span>03</span><div><strong>Real-time messaging</strong><small>Peer-to-peer text data channel</small></div><b>Preview</b></li><li><span>04</span><div><strong>QR pairing & file transfer</strong><small>Usability and data transfer</small></div></li></ol></article>
       </section>
-      <footer class="footer"><span>© <span id="year"></span> TerraNet</span><span>Anonymous · Local-first · Open foundation</span></footer>
+      <footer class="footer"><span>© <span id="year"></span> TerraNet</span><span>Anonymous · Local-first · Peer-to-peer</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
