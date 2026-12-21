@@ -136,6 +136,7 @@ byId("create-offer").addEventListener("click", async () => {
     createPeer();
     const code = await peer.createOffer();
     byId("local-code").value = code;
+    showConnectionQr(code);
     byId("remote-answer").value = "";
     byId("copy-code").disabled = false;
     showToast("Offer ready. Share it with the other device.");
@@ -157,6 +158,7 @@ byId("accept-offer").addEventListener("click", async () => {
     createPeer();
     const answer = await peer.acceptOffer(offer);
     byId("local-code").value = answer;
+    showConnectionQr(answer);
     byId("copy-code").disabled = false;
     showToast("Answer ready. Send it back to Device A.");
   } catch (error) {
@@ -217,7 +219,18 @@ byId("message-form").addEventListener("submit", (event) => {
   }
 });
 
-byId("scan-offer").addEventListener("click", () => openScanner("remote-offer"));\nbyId("scan-answer").addEventListener("click", () => openScanner("remote-answer"));\nbyId("close-scanner").addEventListener("click", closeScanner);\nbyId("qr-scanner").addEventListener("click", (event) => {\n  if (event.target === byId("qr-scanner")) closeScanner();\n});\nbyId("qr-scanner").addEventListener("close", () => {\n  stopScanner?.();\n  stopScanner = null;\n});\n\nbyId("year").textContent = new Date().getFullYear();
+byId("scan-offer").addEventListener("click", () => openScanner("remote-offer"));
+byId("scan-answer").addEventListener("click", () => openScanner("remote-answer"));
+byId("close-scanner").addEventListener("click", closeScanner);
+byId("qr-scanner").addEventListener("click", (event) => {
+  if (event.target === byId("qr-scanner")) closeScanner();
+});
+byId("qr-scanner").addEventListener("close", () => {
+  stopScanner?.();
+  stopScanner = null;
+});
+
+byId("year").textContent = new Date().getFullYear();
 byId("theme-toggle").addEventListener("click", () => {
   const light = document.body.classList.toggle("light");
   localStorage.setItem("terranet-theme", light ? "light" : "dark");
