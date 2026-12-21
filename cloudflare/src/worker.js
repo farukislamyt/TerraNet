@@ -41,7 +41,7 @@ export default {
     if (action === "connect" && request.headers.get("Upgrade") === "websocket") {
       const role = url.searchParams.get("role"), token = url.searchParams.get("token");
       if (!["host", "guest"].includes(role) || !token) return json({ error: "Invalid session." }, 400);
-      return stub.fetch(new Request("https://room.internal/connect?role=" + role + "&token=" + encodeURIComponent(token), request));
+      return stub.fetch(new Request("https://room.internal/connect?role=" + role + "&token=" + encodeURIComponent(token), { method: "GET", headers: request.headers }));
     }
     if (request.method === "DELETE") {
       let body = {};
