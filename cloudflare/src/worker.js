@@ -17,36 +17,29 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-    if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "TerraNet Signaling", version: 1 });
-    }
+    if (url.pathname === "/api/health" && request.method === "GET") return json({ ok: true, service: "TerraNet Signaling", version: 1 });
     if (url.pathname === "/api/rooms" && request.method === "POST") {
-      const roomId = env.ROOMS.newUniqueId().toString();
-      const hostToken = randomToken();
+      const roomId = env.ROOMS.newUniqueId().toString(), hostToken = randomToken();
       const stub = env.ROOMS.get(env.ROOMS.idFromString(roomId));
       const response = await stub.fetch("https://room.internal/create", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ hostToken })
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ hostToken })
       });
       if (!response.ok) return json({ error: "Could not create network." }, 500);
       return json({ roomId, sessionToken: hostToken, role: "host" }, 201);
     }
     const match = url.pathname.match(/^\/api\/rooms\/([a-f0-9]{64})(?:\/(join|connect))?$/i);
     if (!match) return json({ error: "Not found." }, 404);
-    const [, roomId, action] = match;
-    const stub = env.ROOMS.get(env.ROOMS.idFromString(roomId));
+    const [, roomId, action] = match, stub = env.ROOMS.get(env.ROOMS.idFromString(roomId));
     if (action === "join" && request.method === "POST") {
       let body = {};
       try { body = await request.json(); } catch { return json({ error: "Invalid request." }, 400); }
       const response = await stub.fetch("https://room.internal/join", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ sessionToken: body.sessionToken || null })
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sessionToken: body.sessionToken || null })
       });
       return json(await response.json(), response.status);
     }
     if (action === "connect" && request.headers.get("Upgrade") === "websocket") {
-      const role = url.searchParams.get("role");
-      const token = url.searchParams.get("token");
+      const role = url.searchParams.get("role"), token = url.searchParams.get("token");
       if (!["host", "guest"].includes(role) || !token) return json({ error: "Invalid session." }, 400);
       return stub.fetch(new Request("https://room.internal/connect?role=" + role + "&token=" + encodeURIComponent(token), request));
     }
@@ -64,6 +57,12 @@ export default {
 
 export class TerraRoom extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.ctx = ctx; }
+  async readRoom() {
+    const [hostToken, guestToken, closed] = await Promise.all([
+      this.ctx.storage.get("hostToken"), this.ctx.storage.get("guestToken"), this.ctx.storage.get("closed")
+    ]);
+    return { hostToken, guestToken, closed };
+  }
 
   async fetch(request) {
     const url = new URL(request.url);
@@ -74,7 +73,7 @@ export class TerraRoom extends DurableObject {
       return json({ ok: true });
     }
     if (url.pathname === "/join" && request.method === "POST") {
-      const room = await this.ctx.storage.get(["hostToken", "guestToken", "closed"]);
+      const room = await this.readRoom();
       if (!room.hostToken || room.closed) return json({ error: "Network not found or closed." }, 404);
       const body = await request.json();
       let guestToken = room.guestToken;
@@ -88,8 +87,7 @@ export class TerraRoom extends DurableObject {
       return json({ ok: true, sessionToken: guestToken, role: "guest" });
     }
     if (url.pathname === "/leave" && request.method === "POST") {
-      const { role, sessionToken } = await request.json();
-      const room = await this.ctx.storage.get(["hostToken", "guestToken", "closed"]);
+      const { role, sessionToken } = await request.json(), room = await this.readRoom();
       if (!room.hostToken || !["host", "guest"].includes(role) || !sessionToken || room[role + "Token"] !== sessionToken) {
         return json({ error: "Invalid session." }, 403);
       }
@@ -105,16 +103,14 @@ export class TerraRoom extends DurableObject {
       return json({ ok: true });
     }
     if (url.pathname === "/connect" && request.headers.get("Upgrade") === "websocket") {
-      const role = url.searchParams.get("role"), token = url.searchParams.get("token");
-      const room = await this.ctx.storage.get(["hostToken", "guestToken", "closed"]);
+      const role = url.searchParams.get("role"), token = url.searchParams.get("token"), room = await this.readRoom();
       if (!room.hostToken || room.closed || !["host", "guest"].includes(role) || room[role + "Token"] !== token) {
         return json({ error: "Network session is invalid or closed." }, 403);
       }
       for (const old of this.ctx.getWebSockets(role)) {
         try { old.close(4001, "Session resumed on another connection"); } catch {}
       }
-      const pair = new WebSocketPair();
-      const [client, server] = Object.values(pair);
+      const pair = new WebSocketPair(), [client, server] = Object.values(pair);
       this.ctx.acceptWebSocket(server, [role]);
       server.serializeAttachment({ role });
       server.send(JSON.stringify({ type: "session-ready", role }));
@@ -133,7 +129,6 @@ export class TerraRoom extends DurableObject {
       try { socket.send(packet); } catch {}
     }
   }
-
   webSocketMessage(socket, message) {
     const role = socket.deserializeAttachment()?.role;
     if (!role) return;
@@ -145,11 +140,9 @@ export class TerraRoom extends DurableObject {
     } catch { return; }
     if (data.type === "ping") { try { socket.send(JSON.stringify({ type: "pong" })); } catch {} return; }
     if (!["offer", "answer", "candidate"].includes(data.type)) return;
-    const other = role === "host" ? "guest" : "host";
-    const packet = JSON.stringify({ type: data.type, payload: data.payload });
+    const other = role === "host" ? "guest" : "host", packet = JSON.stringify({ type: data.type, payload: data.payload });
     for (const peer of this.ctx.getWebSockets(other)) { try { peer.send(packet); } catch {} }
   }
-
   webSocketClose(socket, code, reason) {
     const role = socket.deserializeAttachment()?.role;
     if (role && code !== 4001) this.broadcast({ type: "peer-offline" }, role);
@@ -158,6 +151,5 @@ export class TerraRoom extends DurableObject {
       else socket.close();
     } catch {}
   }
-
   webSocketError(socket) { try { socket.close(1011, "WebSocket error"); } catch {} }
 }
