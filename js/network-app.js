@@ -46,7 +46,7 @@ function socketUrl() {
   return u.toString();
 }
 function closePeer() {
-  candidates = []; makingOffer = false;
+  candidates = [];
   try { channel?.close(); } catch {} channel = null;
   try { pc?.close(); } catch {} pc = null;
 }
