@@ -53,15 +53,18 @@
             <label for="local-code" class="field-label">Your connection code</label>
             <textarea id="local-code" rows="5" readonly placeholder="Your offer or answer will appear here"></textarea>
             <button class="secondary-button" id="copy-code" type="button" disabled>Copy connection code</button>
+            <div class="qr-output" id="local-qr" aria-live="polite"><span>QR code appears here after generating a connection code.</span></div>
           </section>
           <section class="pair-step">
             <span class="step-number">02 · DEVICE B</span>
             <h3>Receive and answer</h3>
             <p>Paste the offer from Device A here. Then send the generated answer back to Device A.</p>
             <label for="remote-offer" class="field-label">Offer from the other device</label>
+            <button class="secondary-button scan-button" id="scan-offer" type="button">Scan offer QR code</button>
             <textarea id="remote-offer" rows="5" placeholder="Paste the TerraNet offer code"></textarea>
             <button class="primary-button" id="accept-offer" type="button">Create answer</button>
             <label for="remote-answer" class="field-label">Answer from the other device</label>
+            <button class="secondary-button scan-button" id="scan-answer" type="button">Scan answer QR code</button>
             <textarea id="remote-answer" rows="4" placeholder="Device A: paste the answer here"></textarea>
             <button class="secondary-button" id="apply-answer" type="button">Apply answer</button>
           </section>
@@ -95,6 +98,9 @@
       <footer class="footer"><span>© <span id="year"></span> TerraNet</span><span>Anonymous · Local-first · Peer-to-peer</span></footer>
     </main>
   </div>
+  <dialog class="scanner-dialog" id="qr-scanner" aria-labelledby="scanner-title">
+    <div class="scanner-card"><div class="panel-heading"><div><p class="eyebrow">CAMERA SCANNER</p><h2 id="scanner-title">Scan TerraNet QR code</h2></div><button class="icon-button" id="close-scanner" type="button" aria-label="Close scanner">×</button></div><p class="peer-intro" id="scanner-help">Allow camera access and point it at the other device’s TerraNet QR code.</p><video id="scanner-video" playsinline muted></video><p class="security-note">The QR code is read locally in this browser. Camera video is not uploaded.</p></div>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>
 </body>
