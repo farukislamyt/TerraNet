@@ -45,7 +45,7 @@ function socketUrl() {
   return u.toString();
 }
 function closePeer() {
-  peerReady = false; candidates = []; makingOffer = false;
+  candidates = []; makingOffer = false;
   try { channel?.close(); } catch {} channel = null;
   try { pc?.close(); } catch {} pc = null;
 }
@@ -89,7 +89,9 @@ async function startOffer(restart = false) {
 }
 async function handleSignal(type, payload) {
   if (type === "offer" && session.role === "guest") {
+    const queuedCandidates = candidates;
     const conn = makePeer();
+    candidates = queuedCandidates;
     await conn.setRemoteDescription(payload);
     await conn.setLocalDescription(await conn.createAnswer());
     await flushCandidates();
@@ -124,14 +126,14 @@ function connect() {
         peerReady = true; status("Peer found — establishing connection…", "connecting");
         if (session.role === "host") await startOffer();
       } else if (m.type === "peer-offline") {
-        closePeer(); status("Peer offline — waiting to reconnect", "warning");
+        peerReady = false; closePeer(); status("Peer offline — waiting to reconnect", "warning");
       } else if (m.type === "room-closed") {
-        leaving = true; closePeer(); clear(); ws?.close(); showSession(false);
+        leaving = true; peerReady = false; closePeer(); clear(); ws?.close(); showSession(false);
         status("Network closed"); showToast("The network creator closed this Network.");
       } else if (["offer","answer","candidate"].includes(m.type)) await handleSignal(m.type, m.payload);
     } catch (err) { console.error(err); status("Connection negotiation failed", "error"); }
   });
-  ws.addEventListener("close", () => { closePeer(); if (!leaving && session) reconnect(); });
+  ws.addEventListener("close", () => { peerReady = false; closePeer(); if (!leaving && session) reconnect(); });
   ws.addEventListener("error", () => status("Signaling unavailable — retrying…", "warning"));
 }
 async function createNetwork() {
@@ -162,7 +164,7 @@ async function leaveNetwork() {
   try { await api("/api/rooms/" + session.roomId, { method: "DELETE",
     body: JSON.stringify({ role: session.role, sessionToken: session.sessionToken }) }); }
   catch (e) { console.warn("Leave request:", e); }
-  closePeer(); ws?.close(1000, "User left"); ws = null; clear(); showSession(false);
+  peerReady = false; closePeer(); ws?.close(1000, "User left"); ws = null; clear(); showSession(false);
   $("network-id-input").value = ""; status("Not connected"); leaving = false; showToast("You left the Network.");
 }
 $("create-network").addEventListener("click", createNetwork);
