@@ -1,6 +1,7 @@
 import { initTheme } from "./core/theme.js";
 import { showToast } from "./components/toast.js";
 import { TerraPeer } from "./core/peer.js";
+import { renderQr, scanQr } from "./core/qr.js";
 
 initTheme();
 const byId = (id) => document.getElementById(id);
@@ -12,6 +13,60 @@ const messageLog = byId("message-log");
 const emptyMessages = byId("empty-messages");
 let connected = false;
 let peer;
+let stopScanner = null;
+let scanTarget = "remote-offer";
+
+function showConnectionQr(code) {
+  const output = byId("local-qr");
+  try {
+    renderQr(output, code);
+    const caption = document.createElement("p");
+    caption.textContent = "Scan this code with the other TerraNet device.";
+    output.append(caption);
+  } catch (error) {
+    output.textContent = "This connection code is too large for one QR image. Use Copy connection code instead.";
+    showToast(error.message || "Could not generate QR code.");
+  }
+}
+
+function closeScanner() {
+  stopScanner?.();
+  stopScanner = null;
+  if (byId("qr-scanner").open) byId("qr-scanner").close();
+}
+
+async function openScanner(target) {
+  scanTarget = target;
+  const dialog = byId("qr-scanner");
+  const help = byId("scanner-help");
+  const video = byId("scanner-video");
+  try {
+    if (!("BarcodeDetector" in window)) {
+      throw new Error("QR camera scanning is not supported in this browser. Paste the code manually instead.");
+    }
+    dialog.showModal();
+    help.textContent = "Allow camera access and point it at the other device’s TerraNet QR code.";
+    stopScanner = await scanQr(video, (value) => {
+      try {
+        const data = JSON.parse(value);
+        const expected = scanTarget === "remote-offer" ? "offer" : "answer";
+        if (data?.app !== "TerraNet" || data.version !== 1 || data.type !== expected || typeof data.sdp !== "string") {
+          throw new Error("This QR code is not a TerraNet " + expected + " code.");
+        }
+        byId(scanTarget).value = value;
+        closeScanner();
+        showToast(expected === "offer" ? "Offer QR scanned. Create the answer." : "Answer QR scanned. Apply the answer.");
+      } catch (error) {
+        help.textContent = error.message || "Invalid TerraNet QR code.";
+      }
+    }, (message) => {
+      help.textContent = message;
+    });
+  } catch (error) {
+    closeScanner();
+    showToast(error.message || "Could not start QR scanner.");
+  }
+}
 
 function updateConnection() {
   const online = navigator.onLine;
@@ -162,7 +217,7 @@ byId("message-form").addEventListener("submit", (event) => {
   }
 });
 
-byId("year").textContent = new Date().getFullYear();
+byId("scan-offer").addEventListener("click", () => openScanner("remote-offer"));\nbyId("scan-answer").addEventListener("click", () => openScanner("remote-answer"));\nbyId("close-scanner").addEventListener("click", closeScanner);\nbyId("qr-scanner").addEventListener("click", (event) => {\n  if (event.target === byId("qr-scanner")) closeScanner();\n});\nbyId("qr-scanner").addEventListener("close", () => {\n  stopScanner?.();\n  stopScanner = null;\n});\n\nbyId("year").textContent = new Date().getFullYear();
 byId("theme-toggle").addEventListener("click", () => {
   const light = document.body.classList.toggle("light");
   localStorage.setItem("terranet-theme", light ? "light" : "dark");
