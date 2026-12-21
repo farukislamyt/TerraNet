@@ -1,4 +1,11 @@
-const RTC_CONFIG = { iceServers: [] };
+// STUN discovers public-facing network candidates for direct WebRTC paths.
+// It does not relay, store, or carry TerraNet messages.
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" }
+  ],
+  iceCandidatePoolSize: 0
+};
 
 export class TerraPeer {
   constructor({ onState = () => {}, onMessage = () => {} } = {}) {
@@ -15,9 +22,14 @@ export class TerraPeer {
       this.onState(this.pc?.connectionState || "closed");
     });
     this.pc.addEventListener("iceconnectionstatechange", () => {
-      if (this.pc?.iceConnectionState === "failed") {
-        this.onState("failed");
-      }
+      const state = this.pc?.iceConnectionState;
+      if (state === "failed") this.onState("failed");
+      else if (state === "checking") this.onState("connecting");
+      else if (state === "disconnected") this.onState("disconnected");
+    });
+    this.pc.addEventListener("icecandidateerror", (event) => {
+      // Keep diagnostics available without exposing network addresses in the UI.
+      console.warn("TerraNet ICE candidate error:", event.errorCode, event.errorText);
     });
     this.pc.addEventListener("datachannel", (event) => {
       this.attachChannel(event.channel);
