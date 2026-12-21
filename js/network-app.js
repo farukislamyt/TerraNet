@@ -7,6 +7,7 @@ const KEY = "terranet-network-session-v1";
 const base = SIGNALING_URL.replace(/\/$/, "");
 let session = null, ws = null, pc = null, channel = null, retryTimer = null;
 let retries = 0, peerReady = false, makingOffer = false, candidates = [], leaving = false;
+let iceRestartAttempts = 0;
 const configured = () => base.startsWith("https://") && !base.includes("YOUR-SUBDOMAIN");
 function status(text, state = "neutral") {
   $("network-status").textContent = text; $("network-status").dataset.state = state;
@@ -55,17 +56,46 @@ function signal(type, payload) {
 function makePeer() {
   closePeer();
   pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-  pc.addEventListener("icecandidate", e => { if (e.candidate) signal("candidate", e.candidate.toJSON()); });
+  pc.addEventListener("icecandidate", e => {
+    if (e.candidate) {
+      const raw = e.candidate.candidate || "";
+      const type = raw.match(/ typ (host|srflx|prflx|relay)\b/)?.[1] || "unknown";
+      console.info("[TerraNet] ICE candidate:", type, e.candidate.protocol);
+      signal("candidate", e.candidate.toJSON());
+    } else {
+      console.info("[TerraNet] ICE candidate gathering complete.");
+    }
+  });
+  pc.addEventListener("icecandidateerror", e => {
+    console.warn("[TerraNet] ICE candidate error:", {
+      url: e.url, code: e.errorCode, text: e.errorText, address: e.address
+    });
+  });
+  pc.addEventListener("icegatheringstatechange", () => {
+    console.info("[TerraNet] ICE gathering:", pc?.iceGatheringState);
+  });
+  pc.addEventListener("iceconnectionstatechange", () => {
+    console.info("[TerraNet] ICE connection:", pc?.iceConnectionState);
+  });
+  pc.addEventListener("signalingstatechange", () => {
+    console.info("[TerraNet] WebRTC signaling:", pc?.signalingState);
+  });
   pc.addEventListener("connectionstatechange", () => {
     if (!pc) return;
     if (pc.connectionState === "connected") {
+      iceRestartAttempts = 0;
       status("Connected", "connected");
       $("network-message").textContent = "Both devices are connected. Your Network is active.";
     } else if (pc.connectionState === "connecting") status("Establishing connection…", "connecting");
     else if (pc.connectionState === "disconnected") status("Connection interrupted — reconnecting…", "warning");
     else if (pc.connectionState === "failed") {
-      status("Connection failed — retrying…", "error");
-      if (session?.role === "host" && peerReady) setTimeout(() => startOffer(true), 1400);
+      status("Direct connection failed — checking network path…", "error");
+      if (session?.role === "host" && peerReady && iceRestartAttempts < 2) {
+        iceRestartAttempts++;
+        setTimeout(() => startOffer(true), 1400);
+      } else if (iceRestartAttempts >= 2) {
+        status("Could not connect directly. This network may require TURN, which is disabled to keep TerraNet free.", "error");
+      }
     }
   });
   return pc;
@@ -141,7 +171,7 @@ async function createNetwork() {
   try {
     const d = await api("/api/rooms", { method: "POST", body: "{}" });
     session = { roomId: d.roomId, sessionToken: d.sessionToken, role: "host" };
-    save(); leaving = false; renderSession(); status("Network created — waiting for someone to join", "waiting"); connect();
+    iceRestartAttempts = 0; save(); leaving = false; renderSession(); status("Network created — waiting for someone to join", "waiting"); connect();
   } catch (e) { showToast(e.message); }
   finally { $("create-network").disabled = false; }
 }
@@ -154,7 +184,7 @@ async function joinNetwork() {
     const token = old?.role === "guest" && old.roomId === id ? old.sessionToken : null;
     const d = await api("/api/rooms/" + id + "/join", { method: "POST", body: JSON.stringify({ sessionToken: token }) });
     session = { roomId: id, sessionToken: d.sessionToken, role: "guest" };
-    save(); leaving = false; renderSession(); status("Joining network…", "connecting"); connect();
+    iceRestartAttempts = 0; save(); leaving = false; renderSession(); status("Joining network…", "connecting"); connect();
   } catch (e) { showToast(e.message); }
   finally { $("join-network").disabled = false; }
 }
