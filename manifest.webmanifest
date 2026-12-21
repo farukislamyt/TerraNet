@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "TerraNet — Local communication",
+  "name": "TerraNet — Private Network",
   "short_name": "TerraNet",
-  "description": "A local-first communication workspace for nearby devices.",
+  "description": "Create a private device network or connect to another device anonymously.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
