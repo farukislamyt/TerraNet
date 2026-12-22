@@ -519,6 +519,12 @@ export class TerraDirectory extends DurableObject {
         messages.push(message);
       }
       await this.ctx.storage.put("chatread:" + conversationId + ":" + record.id, now);
+      const friendReadAt = (await this.ctx.storage.get("chatread:" + conversationId + ":" + friend.id)) || 0;
+      for (const message of messages) {
+        if (message.fromId === record.id) {
+          message.status = friendReadAt >= message.createdAt ? "read" : message.deliveredAt ? "delivered" : "sent";
+        }
+      }
       return json({ messages, friend: { id: friend.id, name: friend.name } });
     }
     if (path === "/api/chats/message-action" && request.method === "POST") {
