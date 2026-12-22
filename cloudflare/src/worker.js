@@ -3,21 +3,30 @@ import { DurableObject } from "cloudflare:workers";
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const corsHeaders = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+  "access-control-allow-methods": "GET, POST, PUT, DELETE, OPTIONS",
   "access-control-allow-headers": "Content-Type",
   "access-control-max-age": "86400"
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { ...JSON_HEADERS, ...corsHeaders }
+  status, headers: { ...JSON_HEADERS, ...corsHeaders, "cache-control": "no-store" }
 });
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
   byte => byte.toString(16).padStart(2, "0")).join("");
+const randomId = () => "TN-" + Array.from(crypto.getRandomValues(new Uint8Array(6)),
+  byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
-    if (url.pathname === "/api/health" && request.method === "GET") return json({ ok: true, service: "TerraNet Signaling", version: 1 });
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return json({ ok: true, service: "TerraNet Signaling", version: 2 });
+    }
+    if (url.pathname.startsWith("/api/profile") || url.pathname.startsWith("/api/profiles") ||
+        url.pathname.startsWith("/api/friends")) {
+      const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
+      return directory.fetch(new Request("https://directory.internal" + url.pathname + url.search, request));
+    }
     if (url.pathname === "/api/rooms" && request.method === "POST") {
       const roomId = env.ROOMS.newUniqueId().toString(), hostToken = randomToken();
       const stub = env.ROOMS.get(env.ROOMS.idFromString(roomId));
@@ -63,7 +72,6 @@ export class TerraRoom extends DurableObject {
     ]);
     return { hostToken, guestToken, closed };
   }
-
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/create" && request.method === "POST") {
@@ -121,7 +129,6 @@ export class TerraRoom extends DurableObject {
     }
     return json({ error: "Not found." }, 404);
   }
-
   broadcast(payload, exceptRole = null) {
     const packet = JSON.stringify(payload);
     for (const socket of this.ctx.getWebSockets()) {
@@ -152,4 +159,136 @@ export class TerraRoom extends DurableObject {
     } catch {}
   }
   webSocketError(socket) { try { socket.close(1011, "WebSocket error"); } catch {} }
+}
+
+export class TerraDirectory extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.ctx = ctx; }
+  async hash(token) {
+    const bytes = new TextEncoder().encode(token);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  }
+  async readJson(request) {
+    try { return await request.json(); } catch { return null; }
+  }
+  async authenticate(body) {
+    if (!body || typeof body.profileId !== "string" || typeof body.token !== "string") return null;
+    const record = await this.ctx.storage.get("profile:" + body.profileId.toUpperCase());
+    if (!record || record.tokenHash !== await this.hash(body.token)) return null;
+    return record;
+  }
+  async fetch(request) {
+    const url = new URL(request.url), path = url.pathname;
+    if (path === "/api/profile" && request.method === "POST") {
+      const body = await this.readJson(request);
+      const name = typeof body?.name === "string" ? body.name.trim() : "";
+      const visibility = body?.visibility;
+      if (name.length < 2 || name.length > 32 || !["public", "private"].includes(visibility)) {
+        return json({ error: "Enter a name of 2–32 characters and choose a visibility." }, 400);
+      }
+      let id;
+      do { id = randomId(); } while (await this.ctx.storage.get("profile:" + id));
+      const token = randomToken();
+      const profile = { id, name, visibility, createdAt: Date.now(), updatedAt: Date.now(), friends: [], tokenHash: await this.hash(token) };
+      await this.ctx.storage.put("profile:" + id, profile);
+      return json({ profile: { id, name, visibility, createdAt: profile.createdAt }, token }, 201);
+    }
+    if (path === "/api/profile/me" && request.method === "POST") {
+      const record = await this.authenticate(await this.readJson(request));
+      if (!record) return json({ error: "Profile session is invalid. Create a new profile or restore your saved ID." }, 401);
+      return json({ profile: { id: record.id, name: record.name, visibility: record.visibility, createdAt: record.createdAt } });
+    }
+    if (path === "/api/profile" && request.method === "PUT") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (name.length < 2 || name.length > 32 || !["public", "private"].includes(body.visibility)) {
+        return json({ error: "Enter a name of 2–32 characters and choose a visibility." }, 400);
+      }
+      record.name = name; record.visibility = body.visibility; record.updatedAt = Date.now();
+      await this.ctx.storage.put("profile:" + record.id, record);
+      return json({ profile: { id: record.id, name, visibility: record.visibility, createdAt: record.createdAt } });
+    }
+    if (path === "/api/profiles" && request.method === "GET") {
+      const query = (url.searchParams.get("q") || "").trim().toLowerCase();
+      if (query.length < 2 || query.length > 32) return json({ error: "Search must contain 2–32 characters." }, 400);
+      const records = await this.ctx.storage.list({ prefix: "profile:" });
+      const profiles = [];
+      for (const record of records.values()) {
+        if (record.visibility === "public" && record.name.toLowerCase().includes(query)) {
+          profiles.push({ id: record.id, name: record.name, visibility: "public" });
+          if (profiles.length >= 30) break;
+        }
+      }
+      return json({ profiles });
+    }
+    if (path === "/api/friends/request" && request.method === "POST") {
+      const body = await this.readJson(request), sender = await this.authenticate(body);
+      if (!sender) return json({ error: "Profile session is invalid." }, 401);
+      const targetId = typeof body.targetId === "string" ? body.targetId.toUpperCase() : "";
+      if (!/^TN-[A-F0-9]{12}$/.test(targetId)) return json({ error: "Enter a valid TerraNet profile ID." }, 400);
+      if (targetId === sender.id) return json({ error: "You cannot add your own profile." }, 400);
+      const target = await this.ctx.storage.get("profile:" + targetId);
+      if (!target) return json({ error: "Profile ID not found." }, 404);
+      if (sender.friends.some(friend => friend.id === targetId)) return json({ error: "You are already friends." }, 409);
+      const requests = await this.ctx.storage.list({ prefix: "request:" });
+      for (const item of requests.values()) {
+        if (item.status === "pending" && item.fromId === sender.id && item.toId === targetId) {
+          return json({ error: "Friend request already sent." }, 409);
+        }
+        if (item.status === "pending" && item.fromId === targetId && item.toId === sender.id) {
+          return json({ error: "This person has already sent you a request. Check your inbox." }, 409);
+        }
+      }
+      const requestId = randomToken().slice(0, 24);
+      await this.ctx.storage.put("request:" + requestId, {
+        requestId, fromId: sender.id, fromName: sender.name, toId: targetId,
+        status: "pending", createdAt: Date.now()
+      });
+      return json({ ok: true, message: "Friend request sent to " + target.name + "." }, 201);
+    }
+    if (path === "/api/friends/inbox" && request.method === "POST") {
+      const record = await this.authenticate(await this.readJson(request));
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const requests = await this.ctx.storage.list({ prefix: "request:" });
+      const inbox = Array.from(requests.values())
+        .filter(item => item.toId === record.id && item.status === "pending")
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(item => ({ requestId: item.requestId, fromId: item.fromId, fromName: item.fromName, createdAt: item.createdAt }));
+      return json({ requests: inbox });
+    }
+    if (path === "/api/friends/respond" && request.method === "POST") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      if (!["accept", "reject"].includes(body.action)) return json({ error: "Invalid response." }, 400);
+      const requestRecord = await this.ctx.storage.get("request:" + body.requestId);
+      if (!requestRecord || requestRecord.toId !== record.id || requestRecord.status !== "pending") {
+        return json({ error: "Friend request is no longer available." }, 404);
+      }
+      requestRecord.status = body.action === "accept" ? "accepted" : "rejected";
+      requestRecord.respondedAt = Date.now();
+      await this.ctx.storage.put("request:" + body.requestId, requestRecord);
+      if (body.action === "accept") {
+        const sender = await this.ctx.storage.get("profile:" + requestRecord.fromId);
+        if (sender && !record.friends.some(friend => friend.id === sender.id)) {
+          record.friends.push({ id: sender.id, addedAt: Date.now() });
+          sender.friends.push({ id: record.id, addedAt: Date.now() });
+          await this.ctx.storage.put("profile:" + sender.id, sender);
+        }
+        await this.ctx.storage.put("profile:" + record.id, record);
+      }
+      return json({ ok: true });
+    }
+    if (path === "/api/friends/list" && request.method === "POST") {
+      const record = await this.authenticate(await this.readJson(request));
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const friends = [];
+      for (const item of record.friends) {
+        const friend = await this.ctx.storage.get("profile:" + item.id);
+        if (friend) friends.push({ id: friend.id, name: friend.name, visibility: friend.visibility, addedAt: item.addedAt });
+      }
+      return json({ friends });
+    }
+    return json({ error: "Not found." }, 404);
+  }
 }
