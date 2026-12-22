@@ -10,7 +10,7 @@ let profile = null;
 function savedSession() {
   try {
     const value = JSON.parse(localStorage.getItem(KEY) || "null");
-    return value && /^TN-[a-f0-9]{12}$/i.test(value.profileId) && typeof value.token === "string" ? value : null;
+    return value && /^TN-[a-f0-9]{20}$/i.test(value.profileId) && typeof value.token === "string" ? value : null;
   } catch { return null; }
 }
 function saveSession() { localStorage.setItem(KEY, JSON.stringify(profileSession)); }
@@ -143,7 +143,7 @@ async function searchProfiles() {
 }
 async function sendRequest(targetId) {
   const id = targetId.trim().toUpperCase();
-  if (!/^TN-[A-F0-9]{12}$/.test(id)) throw new Error("Enter a valid TerraNet profile ID.");
+  if (!/^TN-[A-F0-9]{20}$/.test(id)) throw new Error("Enter a valid TerraNet profile ID.");
   const data = await api("/api/friends/request", {
     method: "POST", body: JSON.stringify(authBody({ targetId: id }))
   });
