@@ -140,3 +140,11 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
  .connection{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+.notification-settings{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:15px;padding:13px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.notification-settings strong{font-size:12px}
+.notification-settings p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+.notification-settings .secondary-button{margin:0;flex:none}
+.notification-settings button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:700px){.notification-settings{align-items:flex-start}.notification-settings .secondary-button{min-width:82px}}
