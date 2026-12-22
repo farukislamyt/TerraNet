@@ -38,10 +38,23 @@ const socialGrid = dashboard.querySelector(".profile-grid");
 const searchCard = socialGrid.children[0];
 const friendsCard = socialGrid.children[1];
 
-discover.append(hero, home, active, searchCard);
+const directory = document.createElement("section");
+directory.className = "discover-directory profile-card";
+directory.innerHTML = `
+  <div class="directory-heading">
+    <div><p class="eyebrow">PUBLIC COMMUNITY</p><h2>Discover people</h2><p class="directory-subtitle">Browse public TerraNet profiles and send friend requests.</p></div>
+    <button class="secondary-button directory-refresh" id="discover-refresh" type="button" aria-label="Refresh public profiles" title="Refresh">↻</button>
+  </div>
+  <label class="field-label" for="discover-search">SEARCH PUBLIC PROFILES</label>
+  <input id="discover-search" class="directory-search" type="search" maxlength="32" placeholder="Search by name…" autocomplete="off">
+  <div class="directory-meta"><span id="discover-count">Loading public profiles…</span><span>Public profiles only</span></div>
+  <div id="discover-profiles" class="directory-list" aria-live="polite"><p class="profile-empty">Loading profiles…</p></div>
+`;
+
+discover.append(directory, hero, home, active);
 friends.append(friendsCard);
 socialGrid.remove();
-profilePage.append(createCard, dashboard);
+profilePage.append(createCard, dashboard, searchCard);
 const info = main.querySelector(".info-strip");
 const footer = main.querySelector(".footer");
 discover.append(info, footer);
