@@ -26,6 +26,9 @@ jobs:
           node-version: 22
       - name: Validate JavaScript modules
         run: |
+          node --input-type=module --check < js/components/app-shell.js
+          node --input-type=module --check < js/components/page-header.js
+          node --input-type=module --check < js/components/bottom-nav.js
           node --input-type=module --check < js/network-app.js
           node --input-type=module --check < js/profile.js
           node --input-type=module --check < js/config.js
