@@ -40,7 +40,11 @@ export function renderPageHeader(root, { title, showBack = true, onBack = () => 
   actions.className = "page-header-actions";
   const connection = document.createElement("span");
   connection.className = "connection";
-  connection.innerHTML = '<i id="connection-dot"></i><span id="connection-label">Checking network</span>';
+  connection.id = "connection-status";
+  connection.dataset.state = "checking";
+  connection.setAttribute("role", "status");
+  connection.setAttribute("aria-live", "polite");
+  connection.innerHTML = '<i id="connection-dot"></i><span id="connection-label">Connecting</span>';
   const theme = document.createElement("button");
   theme.className = "icon-button";
   theme.id = "theme-toggle";
