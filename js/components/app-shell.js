@@ -113,12 +113,28 @@ async function checkServerConnection() {
   connectionState = "checking";
   paintConnectionStatus();
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  let timeout;
   try {
-    const response = await fetch(`${SIGNALING_URL}/api/health`, { method: "GET", cache: "no-store", credentials: "omit", signal: controller.signal, headers: { accept: "application/json" } });
-    if (!response.ok) throw new Error(`Health check returned ${response.status}`);
+    const timeoutPromise = new Promise((_, reject) => {
+      timeout = window.setTimeout(() => {
+        controller.abort();
+        reject(new Error("Health check timed out after 10 seconds"));
+      }, 10000);
+    });
+    const requestPromise = fetch(`${SIGNALING_URL}/api/health`, {
+      method: "GET",
+      cache: "no-store",
+      credentials: "omit",
+      mode: "cors",
+      signal: controller.signal,
+      headers: { accept: "application/json" }
+    });
+    const response = await Promise.race([requestPromise, timeoutPromise]);
+    if (!response.ok) throw new Error(`Health check returned HTTP ${response.status}`);
     const health = await response.json();
-    if (health?.ok !== true || health?.service !== "TerraNet Signaling") throw new Error("Unexpected health response");
+    if (health?.ok !== true || health?.service !== "TerraNet Signaling") {
+      throw new Error("Unexpected TerraNet health response");
+    }
     connectionState = "connected";
   } catch (error) {
     connectionState = "failed";
