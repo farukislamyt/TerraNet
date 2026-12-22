@@ -197,3 +197,11 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 .directory-list .profile-list-details strong{font-size:12px}
 .directory-list .secondary-button{min-width:96px}
 @media(max-width:700px){.discover-directory{padding:16px;margin-bottom:20px}.directory-heading h2{font-size:18px}.directory-meta{font-size:9px}}
+
+/* Live Cloudflare health indicator */
+:root{--warning:#e8b44f}
+.connection i{background:var(--warning);flex:none;transition:background .2s ease}
+.connection[data-state=connected] i{background:var(--success)}
+.connection[data-state=checking] i{background:var(--warning)}
+.connection[data-state=failed] i{background:var(--danger)}
+.connection[data-state=failed]{color:var(--danger)}
