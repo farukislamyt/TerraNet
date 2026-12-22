@@ -6,6 +6,7 @@ const API = SIGNALING_URL.replace(/\/$/, "");
 const KEY = "terranet-profile-v1";
 let profileSession = null;
 let profile = null;
+let knownFriendIds = new Set();
 
 function savedSession() {
   try {
@@ -43,7 +44,7 @@ function profileRow(item, actionText, action) {
   if (actionText) {
     const button = element("button", "secondary-button", actionText);
     button.type = "button";
-    button.addEventListener("click", action);
+    button.addEventListener("click", () => action(button));
     row.append(button);
   }
   return row;
@@ -160,6 +161,7 @@ async function refreshSocial() {
     row.append(actions);
     requestBox.append(row);
   }
+  knownFriendIds = new Set(friends.friends.map(friend => friend.id));
   const friendBox = $("friend-list");
   friendBox.replaceChildren();
   $("friend-count").textContent = String(friends.friends.length);
@@ -211,7 +213,7 @@ function renderDiscoverProfiles(items) {
     return;
   }
   for (const item of visible) {
-    const alreadyFriend = Array.isArray(profile?.friends) && profile.friends.some(friend => friend.id === item.id);
+    const alreadyFriend = knownFriendIds.has(item.id);
     const requested = sentRequests.has(item.id);
     const buttonText = alreadyFriend ? "Friends" : requested ? "Request sent" : profileSession ? "Add friend" : "Create profile";
     const row = profileRow(item, buttonText, async button => {
