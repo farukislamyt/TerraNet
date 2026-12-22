@@ -11,3 +11,7 @@ bindings = [
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TerraRoom"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["TerraDirectory"]
