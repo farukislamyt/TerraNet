@@ -12,7 +12,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),
   byte => byte.toString(16).padStart(2, "0")).join("");
-const randomId = () => "TN-" + Array.from(crypto.getRandomValues(new Uint8Array(6)),
+const randomId = () => "TN-" + Array.from(crypto.getRandomValues(new Uint8Array(10)),
   byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
 
 export default {
@@ -226,7 +226,7 @@ export class TerraDirectory extends DurableObject {
       const body = await this.readJson(request), sender = await this.authenticate(body);
       if (!sender) return json({ error: "Profile session is invalid." }, 401);
       const targetId = typeof body.targetId === "string" ? body.targetId.toUpperCase() : "";
-      if (!/^TN-[A-F0-9]{12}$/.test(targetId)) return json({ error: "Enter a valid TerraNet profile ID." }, 400);
+      if (!/^TN-[A-F0-9]{20}$/.test(targetId)) return json({ error: "Enter a valid TerraNet profile ID." }, 400);
       if (targetId === sender.id) return json({ error: "You cannot add your own profile." }, 400);
       const target = await this.ctx.storage.get("profile:" + targetId);
       if (!target) return json({ error: "Profile ID not found." }, 404);
