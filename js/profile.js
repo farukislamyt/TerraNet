@@ -21,7 +21,11 @@ async function api(path, options = {}) {
     headers: { "content-type": "application/json", ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Profile request failed.");
+  if (!response.ok) {
+    const error = new Error(data.error || "Profile request failed.");
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 function element(tag, className, text) {
@@ -147,15 +151,6 @@ async function sendRequest(targetId) {
   $("friend-id-input").value = "";
   await refreshSocial();
 }
-async function signOut() {
-  profileSession = null; profile = null; localStorage.removeItem(KEY);
-  $("profile-dashboard").hidden = true;
-  $("profile-create-card").hidden = false;
-  $("profile-search-results").replaceChildren();
-  $("friend-requests").replaceChildren(element("p", "profile-empty", "No pending requests."));
-  $("friend-list").replaceChildren(element("p", "profile-empty", "No friends added yet."));
-  showToast("Signed out on this device. Your server profile remains saved.");
-}
 $("create-profile").addEventListener("click", createProfile);
 $("save-profile").addEventListener("click", saveProfile);
 $("profile-search").addEventListener("click", searchProfiles);
@@ -174,15 +169,17 @@ $("copy-profile-id").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(profile.id); showToast("Profile ID copied."); }
   catch { showToast("Copy your profile ID manually."); }
 });
-$("profile-signout").addEventListener("click", signOut);
 
 profileSession = savedSession();
 if (profileSession) {
   loadProfile().catch(error => {
     console.warn("[TerraNet] Profile restore failed:", error);
     showToast("Could not restore profile: " + error.message);
-    profileSession = null; localStorage.removeItem(KEY);
-    $("profile-create-card").hidden = false;
-    $("profile-dashboard").hidden = true;
+    if (error.status === 401) {
+      profileSession = null;
+      localStorage.removeItem(KEY);
+      $("profile-create-card").hidden = false;
+      $("profile-dashboard").hidden = true;
+    }
   });
 }
