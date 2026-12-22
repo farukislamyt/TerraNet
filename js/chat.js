@@ -9,6 +9,10 @@ let chats = [];
 let activeFriend = null;
 let pollTimer = null;
 let loading = false;
+let replyTarget = null;
+let editTarget = null;
+let allMessages = [];
+let messageSearch = "";
 
 function readSession() {
   try {
@@ -74,7 +78,9 @@ function buildChatUI(root) {
           <div class="chat-avatar" id="chat-avatar">?</div>
           <div class="chat-peer"><strong id="chat-peer-name">Friend</strong><small id="chat-peer-id"></small></div>
         </header>
+        <input id="chat-message-search" class="chat-message-search" type="search" placeholder="Search in this conversation…" aria-label="Search messages">
         <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="profile-empty">Loading messages…</p></div>
+        <div class="chat-compose-context" id="chat-compose-context" hidden></div>
         <form class="chat-composer" id="chat-composer">
           <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" required></textarea>
           <button class="chat-send" id="chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></svg></button>
@@ -86,6 +92,7 @@ function buildChatUI(root) {
   $("chat-search").addEventListener("input", renderChatList);
   $("chat-back").addEventListener("click", closeChat);
   $("chat-composer").addEventListener("submit", sendMessage);
+  $("chat-message-search").addEventListener("input", event => { messageSearch = event.target.value.trim().toLowerCase(); renderMessages(allMessages); });
 }
 function renderChatList() {
   const box = $("chat-list");
@@ -160,25 +167,115 @@ function closeChat() {
   renderChatList();
   loadChats();
 }
+function setComposeContext() {
+  const box = $("chat-compose-context");
+  if (!box) return;
+  if (!replyTarget && !editTarget) { box.hidden = true; box.replaceChildren(); return; }
+  box.hidden = false;
+  box.replaceChildren();
+  const label = node("span", "", editTarget ? "Editing message" : "Replying to " + (replyTarget.fromName || "message"));
+  const preview = node("small", "", editTarget ? editTarget.text : replyTarget.text);
+  const cancel = node("button", "chat-context-cancel", "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => {
+    replyTarget = null; editTarget = null;
+    $("chat-message-input").value = "";
+    $("chat-message-input").placeholder = "Write a message…";
+    setComposeContext();
+  });
+  box.append(label, preview, cancel);
+}
+function messageAction(action, message, extra = {}) {
+  api("/api/chats/message-action", {
+    method: "POST",
+    body: JSON.stringify(authBody({ friendId: activeFriend.id, messageId: message.id, action, ...extra }))
+  }).then(() => loadMessages()).catch(error => showToast(error.message));
+}
 function renderMessages(messages, forceBottom = false) {
   const box = $("chat-messages");
+  if (!box) return;
   const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+  allMessages = messages || [];
+  const query = messageSearch;
+  const visible = query ? allMessages.filter(message => (message.text || "").toLowerCase().includes(query) || (message.replyTo?.text || "").toLowerCase().includes(query)) : allMessages;
   box.replaceChildren();
-  if (!messages.length) {
-    box.append(node("p", "chat-first-message", "Say hello to start your conversation."));
+  if (!visible.length) {
+    box.append(node("p", "chat-first-message", query ? "No messages match your search." : "Say hello to start your conversation."));
     return;
   }
   let lastDay = "";
-  for (const message of messages) {
+  for (const message of visible) {
     const day = formatDay(message.createdAt);
     if (day !== lastDay) {
       box.append(node("div", "chat-day-divider", day));
       lastDay = day;
     }
     const mine = message.fromId === session.profileId;
-    const bubble = node("div", mine ? "chat-message mine" : "chat-message");
-    bubble.append(node("p", "chat-message-text", message.text));
-    bubble.append(node("time", "chat-message-time", formatTime(message.createdAt)));
+    const bubble = node("article", mine ? "chat-message mine" : "chat-message");
+    if (message.deletedAt) {
+      bubble.classList.add("message-deleted");
+      bubble.append(node("p", "chat-message-text", "This message was deleted"));
+    } else {
+      if (message.replyTo) {
+        const quote = node("div", "chat-reply-quote");
+        quote.append(node("strong", "", message.replyTo.fromName || "Message"));
+        quote.append(node("span", "", message.replyTo.text || ""));
+        bubble.append(quote);
+      }
+      bubble.append(node("p", "chat-message-text", message.text));
+      const meta = node("div", "chat-message-meta");
+      if (message.editedAt) meta.append(node("span", "chat-edited", "edited"));
+      meta.append(node("time", "chat-message-time", formatTime(message.createdAt)));
+      if (mine) meta.append(node("span", "chat-message-status", message.status === "read" ? "✓✓ Read" : message.status === "delivered" ? "✓✓ Delivered" : "✓ Sent"));
+      bubble.append(meta);
+      if (message.reactions && Object.keys(message.reactions).length) {
+        const reactions = node("div", "chat-reactions");
+        for (const [emoji, users] of Object.entries(message.reactions)) {
+          const chip = node("button", users.includes(session.profileId) ? "chat-reaction active" : "chat-reaction", emoji + " " + users.length);
+          chip.type = "button";
+          chip.addEventListener("click", () => messageAction("react", message, { emoji }));
+          reactions.append(chip);
+        }
+        bubble.append(reactions);
+      }
+      const actions = node("div", "chat-message-actions");
+      const reply = node("button", "", "Reply");
+      reply.type = "button";
+      reply.addEventListener("click", () => {
+        replyTarget = { id: message.id, fromName: message.fromName || (mine ? "You" : activeFriend.name), text: message.text };
+        editTarget = null;
+        $("chat-message-input").value = "";
+        $("chat-message-input").placeholder = "Write a reply…";
+        setComposeContext();
+        $("chat-message-input").focus();
+      });
+      actions.append(reply);
+      for (const emoji of ["👍", "❤️", "😂"]) {
+        const react = node("button", "", emoji);
+        react.type = "button";
+        react.setAttribute("aria-label", "React " + emoji);
+        react.addEventListener("click", () => messageAction("react", message, { emoji }));
+        actions.append(react);
+      }
+      if (mine) {
+        const edit = node("button", "", "Edit");
+        edit.type = "button";
+        edit.addEventListener("click", () => {
+          editTarget = message; replyTarget = null;
+          $("chat-message-input").value = message.text;
+          $("chat-message-input").placeholder = "Edit your message…";
+          setComposeContext();
+          $("chat-message-input").focus();
+        });
+        const del = node("button", "", "Delete");
+        del.type = "button";
+        del.addEventListener("click", () => {
+          if (confirm("Delete this message?")) messageAction("delete", message);
+        });
+        actions.append(edit, del);
+      }
+      bubble.append(actions);
+    }
     box.append(bubble);
   }
   if (forceBottom || wasNearBottom) box.scrollTop = box.scrollHeight;
@@ -205,11 +302,20 @@ async function sendMessage(event) {
   const button = $("chat-send");
   button.disabled = true;
   try {
-    await api("/api/chats/send", {
-      method: "POST",
-      body: JSON.stringify(authBody({ friendId: activeFriend.id, text }))
-    });
+    if (editTarget) {
+      await api("/api/chats/message-action", {
+        method: "POST",
+        body: JSON.stringify(authBody({ friendId: activeFriend.id, messageId: editTarget.id, action: "edit", text }))
+      });
+    } else {
+      await api("/api/chats/send", {
+        method: "POST",
+        body: JSON.stringify(authBody({ friendId: activeFriend.id, text, replyToId: replyTarget?.id || null }))
+      });
+    }
     input.value = "";
+    input.placeholder = "Write a message…";
+    replyTarget = null; editTarget = null; setComposeContext();
     await loadMessages(true);
   } catch (error) { showToast(error.message); }
   finally { button.disabled = false; input.focus(); }
