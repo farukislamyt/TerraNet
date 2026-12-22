@@ -23,7 +23,7 @@ export default {
       return json({ ok: true, service: "TerraNet Signaling", version: 2 });
     }
     if (url.pathname === "/api/push/public-key" && request.method === "GET") {
-      return json({ publicKey: "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY.asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc" });
+      return json({ publicKey: "BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc" });
     }
     if (url.pathname.startsWith("/api/profile") || url.pathname.startsWith("/api/profiles") ||
         url.pathname.startsWith("/api/friends") || url.pathname.startsWith("/api/push/")) {
@@ -165,7 +165,7 @@ export class TerraRoom extends DurableObject {
 }
 
 export class TerraDirectory extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.ctx = ctx; }
+  constructor(ctx, env) { super(ctx, env); this.ctx = ctx; this.env = env; }
   async hash(token) {
     const bytes = new TextEncoder().encode(token);
     const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -205,7 +205,7 @@ export class TerraDirectory extends DurableObject {
           headers: {
             "TTL": "86400",
             "Urgency": "high",
-            "Authorization": "vapid t=" + token + ", k=l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY.asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc"
+            "Authorization": "vapid t=" + token + ", k=BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc"
           }
         });
         if (response.status === 404 || response.status === 410) expired.push(subscription.endpoint);
