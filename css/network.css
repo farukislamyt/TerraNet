@@ -174,3 +174,11 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 @media(min-width:701px){.page-header{height:66px}.page-title{font-size:18px}.bottom-navigation{max-width:650px}.bottom-nav-item{flex-direction:row;min-height:42px;gap:8px}.bottom-nav-icon{font-size:17px}}
 @media(max-width:700px){.page-header{height:58px;padding:0 16px}.page-header-actions{gap:8px}.connection{font-size:9px}.main-content{padding-top:18px;padding-bottom:calc(90px + env(safe-area-inset-bottom))}.app-page{min-height:calc(100vh - 128px)}.bottom-nav-item{min-height:48px}.bottom-nav-label{font-size:9px}}
+
+/* Consistent ChatGPT-style outline icon system */
+.bottom-nav-icon{display:block;width:21px;height:21px;flex:none;font-size:initial;line-height:1}
+.page-back-button,.icon-button{display:grid;place-items:center}
+.page-back-button svg,.icon-button svg{display:block;width:20px;height:20px}
+.bottom-nav-item{gap:4px}
+.bottom-nav-item.active .bottom-nav-icon{stroke-width:2}
+@media(min-width:701px){.bottom-nav-item{gap:8px}.bottom-nav-icon{width:19px;height:19px}}
