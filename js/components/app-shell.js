@@ -40,8 +40,8 @@ const friendsCard = socialGrid.children[1];
 
 discover.append(hero, home, active, searchCard);
 friends.append(friendsCard);
-profilePage.append(createCard, dashboardCard);
-if (dashboard) dashboard.replaceChildren(dashboardCard);
+socialGrid.remove();
+profilePage.append(createCard, dashboard);
 const info = main.querySelector(".info-strip");
 const footer = main.querySelector(".footer");
 discover.append(info, footer);
