@@ -22,8 +22,11 @@ export default {
     if (url.pathname === "/api/health" && request.method === "GET") {
       return json({ ok: true, service: "TerraNet Signaling", version: 2 });
     }
+    if (url.pathname === "/api/push/public-key" && request.method === "GET") {
+      return json({ publicKey: "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY.asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc" });
+    }
     if (url.pathname.startsWith("/api/profile") || url.pathname.startsWith("/api/profiles") ||
-        url.pathname.startsWith("/api/friends")) {
+        url.pathname.startsWith("/api/friends") || url.pathname.startsWith("/api/push/")) {
       const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
       return directory.fetch(new Request("https://directory.internal" + url.pathname + url.search, request));
     }
@@ -171,6 +174,51 @@ export class TerraDirectory extends DurableObject {
   async readJson(request) {
     try { return await request.json(); } catch { return null; }
   }
+
+  async vapidToken(endpoint) {
+    const privateD = this.env.VAPID_PRIVATE_KEY;
+    if (!privateD) throw new Error("Push notifications are not configured on the Worker.");
+    const audience = new URL(endpoint).origin;
+    const now = Math.floor(Date.now() / 1000);
+    const b64 = value => btoa(String.fromCharCode(...new Uint8Array(value)))
+      .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const enc = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const header = enc({ typ: "JWT", alg: "ES256" });
+    const payload = enc({ aud: audience, exp: now + 12 * 60 * 60, sub: "mailto:terranet-notifications@example.com" });
+    const unsigned = header + "." + payload;
+    const key = await crypto.subtle.importKey("jwk", {
+      kty: "EC", crv: "P-256", x: "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY", y: "asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc",
+      d: privateD, ext: true, key_ops: ["sign"]
+    }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+    return unsigned + "." + b64(signature);
+  }
+  async notifyProfile(profile, eventType) {
+    const subscriptions = Array.isArray(profile.pushSubscriptions) ? profile.pushSubscriptions : [];
+    if (!subscriptions.length || !this.env.VAPID_PRIVATE_KEY) return;
+    const expired = [];
+    await Promise.all(subscriptions.map(async subscription => {
+      try {
+        const token = await this.vapidToken(subscription.endpoint);
+        const response = await fetch(subscription.endpoint, {
+          method: "POST",
+          headers: {
+            "TTL": "86400",
+            "Urgency": "high",
+            "Authorization": "vapid t=" + token + ", k=l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY.asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc"
+          }
+        });
+        if (response.status === 404 || response.status === 410) expired.push(subscription.endpoint);
+      } catch (error) {
+        console.warn("TerraNet push delivery failed:", error);
+      }
+    }));
+    if (expired.length) {
+      profile.pushSubscriptions = subscriptions.filter(item => !expired.includes(item.endpoint));
+      await this.ctx.storage.put("profile:" + profile.id, profile);
+    }
+  }
+
   async authenticate(body) {
     if (!body || typeof body.profileId !== "string" || typeof body.token !== "string") return null;
     const record = await this.ctx.storage.get("profile:" + body.profileId.toUpperCase());
@@ -179,6 +227,28 @@ export class TerraDirectory extends DurableObject {
   }
   async fetch(request) {
     const url = new URL(request.url), path = url.pathname;
+    if (path === "/api/push/subscribe" && request.method === "POST") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const subscription = body.subscription;
+      if (!subscription || typeof subscription.endpoint !== "string" || !subscription.endpoint.startsWith("https://") ||
+          typeof subscription.keys?.p256dh !== "string" || typeof subscription.keys?.auth !== "string") {
+        return json({ error: "Invalid push subscription." }, 400);
+      }
+      const list = Array.isArray(record.pushSubscriptions) ? record.pushSubscriptions : [];
+      record.pushSubscriptions = list.filter(item => item.endpoint !== subscription.endpoint);
+      record.pushSubscriptions.push({ endpoint: subscription.endpoint, keys: subscription.keys });
+      await this.ctx.storage.put("profile:" + record.id, record);
+      return json({ ok: true });
+    }
+    if (path === "/api/push/subscribe" && request.method === "DELETE") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const endpoint = body.endpoint;
+      record.pushSubscriptions = (record.pushSubscriptions || []).filter(item => item.endpoint !== endpoint);
+      await this.ctx.storage.put("profile:" + record.id, record);
+      return json({ ok: true });
+    }
     if (path === "/api/profile" && request.method === "POST") {
       const body = await this.readJson(request);
       const name = typeof body?.name === "string" ? body.name.trim() : "";
@@ -245,6 +315,7 @@ export class TerraDirectory extends DurableObject {
         requestId, fromId: sender.id, fromName: sender.name, toId: targetId,
         status: "pending", createdAt: Date.now()
       });
+      await this.notifyProfile(target, "friend-request");
       return json({ ok: true, message: "Friend request sent to " + target.name + "." }, 201);
     }
     if (path === "/api/friends/inbox" && request.method === "POST") {
@@ -276,6 +347,7 @@ export class TerraDirectory extends DurableObject {
           await this.ctx.storage.put("profile:" + sender.id, sender);
         }
         await this.ctx.storage.put("profile:" + record.id, record);
+        if (sender) await this.notifyProfile(sender, "friend-accepted");
       }
       return json({ ok: true });
     }
