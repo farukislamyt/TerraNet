@@ -27,6 +27,7 @@ jobs:
       - name: Validate JavaScript modules
         run: |
           node --input-type=module --check < js/network-app.js
+          node --input-type=module --check < js/profile.js
           node --input-type=module --check < js/config.js
           node --input-type=module --check < cloudflare/src/worker.js
       - name: Configure Pages
