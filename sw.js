@@ -1,4 +1,4 @@
-const CACHE_NAME = "terranet-shell-v16";
+const CACHE_NAME = "terranet-shell-v17";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./css/network.css",
   "./js/profile.js",
+  "./js/chat.js",
   "./js/components/app-shell.js",
   "./js/components/page-header.js",
   "./js/components/bottom-nav.js",
