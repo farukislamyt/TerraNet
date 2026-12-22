@@ -70,6 +70,7 @@ const navRoot = $("bottom-nav-root");
 function showPage(id, push = true) {
   if (!pages.some(page => page.id === id)) id = "discover";
   currentPage = id;
+  window.dispatchEvent(new CustomEvent("terranet:pagechange", { detail: { page: id } }));
   for (const page of pages) {
     const view = $("page-" + page.id);
     view.hidden = page.id !== id;
