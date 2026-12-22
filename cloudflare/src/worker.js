@@ -26,7 +26,7 @@ export default {
       return json({ publicKey: "BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc" });
     }
     if (url.pathname.startsWith("/api/profile") || url.pathname.startsWith("/api/profiles") ||
-        url.pathname.startsWith("/api/friends") || url.pathname.startsWith("/api/push/")) {
+        url.pathname.startsWith("/api/friends") || url.pathname.startsWith("/api/chats/") || url.pathname.startsWith("/api/push/")) {
       const directory = env.DIRECTORY.get(env.DIRECTORY.idFromName("global"));
       return directory.fetch(new Request("https://directory.internal" + url.pathname + url.search, request));
     }
@@ -288,6 +288,11 @@ export class TerraDirectory extends DurableObject {
         title: "Friend request accepted",
         body: (details.name || "A TerraNet user") + " accepted your friend request.",
         tag: "terranet-friend-accepted"
+      },
+      "chat-message": {
+        title: "New message from " + (details.name || "a friend"),
+        body: details.preview || "You received a new TerraNet message.",
+        tag: "terranet-chat-" + (details.fromId || "message")
       }
     };
     const message = messages[eventType];
@@ -297,7 +302,7 @@ export class TerraDirectory extends DurableObject {
       try {
         const token = await this.vapidToken(subscription.endpoint);
         const body = await this.encryptPushPayload(subscription, {
-          ...message, url: "./#profile-section", timestamp: Date.now()
+          ...message, url: eventType === "chat-message" ? "./#chats" : "./#profile-section", timestamp: Date.now()
         });
         const response = await fetch(subscription.endpoint, {
           method: "POST",
@@ -462,6 +467,82 @@ export class TerraDirectory extends DurableObject {
         if (sender) await this.notifyProfile(sender, "friend-accepted", { name: record.name });
       }
       return json({ ok: true });
+    }
+    if (path === "/api/chats/list" && request.method === "POST") {
+      const record = await this.authenticate(await this.readJson(request));
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const chats = [];
+      for (const item of record.friends || []) {
+        const friend = await this.ctx.storage.get("profile:" + item.id);
+        if (!friend) continue;
+        const conversationId = [record.id, friend.id].sort().join("_");
+        const prefix = "message:" + conversationId + ":";
+        const stored = await this.ctx.storage.list({ prefix, reverse: true, limit: 1 });
+        const last = stored.size ? Array.from(stored.values())[0] : null;
+        const readAt = (await this.ctx.storage.get("chatread:" + conversationId + ":" + record.id)) || 0;
+        const recent = await this.ctx.storage.list({ prefix, reverse: true, limit: 100 });
+        let unread = 0;
+        for (const message of recent.values()) {
+          if (message.fromId !== record.id && message.createdAt > readAt) unread++;
+        }
+        chats.push({
+          friend: { id: friend.id, name: friend.name },
+          lastMessage: last ? { text: last.text, fromId: last.fromId, createdAt: last.createdAt } : null,
+          unread
+        });
+      }
+      chats.sort((a, b) => (b.lastMessage?.createdAt || 0) - (a.lastMessage?.createdAt || 0));
+      return json({ chats });
+    }
+    if (path === "/api/chats/messages" && request.method === "POST") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const friendId = typeof body.friendId === "string" ? body.friendId.toUpperCase() : "";
+      if (!(record.friends || []).some(item => item.id === friendId)) {
+        return json({ error: "You can only chat with accepted friends." }, 403);
+      }
+      const friend = await this.ctx.storage.get("profile:" + friendId);
+      if (!friend || !(friend.friends || []).some(item => item.id === record.id)) {
+        return json({ error: "Friend connection was not found." }, 403);
+      }
+      const conversationId = [record.id, friendId].sort().join("_");
+      const prefix = "message:" + conversationId + ":";
+      const stored = await this.ctx.storage.list({ prefix, reverse: true, limit: 100 });
+      const messages = Array.from(stored.values()).reverse();
+      await this.ctx.storage.put("chatread:" + conversationId + ":" + record.id, Date.now());
+      return json({ messages, friend: { id: friend.id, name: friend.name } });
+    }
+    if (path === "/api/chats/send" && request.method === "POST") {
+      const body = await this.readJson(request), sender = await this.authenticate(body);
+      if (!sender) return json({ error: "Profile session is invalid." }, 401);
+      const friendId = typeof body.friendId === "string" ? body.friendId.toUpperCase() : "";
+      const text = typeof body.text === "string" ? body.text.trim() : "";
+      if (!text || text.length > 4000) return json({ error: "Message must contain 1–4,000 characters." }, 400);
+      if (!(sender.friends || []).some(item => item.id === friendId)) {
+        return json({ error: "You can only message accepted friends." }, 403);
+      }
+      const recipient = await this.ctx.storage.get("profile:" + friendId);
+      if (!recipient || !(recipient.friends || []).some(item => item.id === sender.id)) {
+        return json({ error: "Friend connection was not found." }, 403);
+      }
+      const conversationId = [sender.id, friendId].sort().join("_");
+      const createdAt = Date.now();
+      const message = {
+        id: randomToken().slice(0, 24),
+        conversationId,
+        fromId: sender.id,
+        fromName: sender.name,
+        toId: recipient.id,
+        text,
+        createdAt
+      };
+      const key = "message:" + conversationId + ":" + String(createdAt).padStart(13, "0") + ":" + message.id;
+      await this.ctx.storage.put(key, message);
+      await this.notifyProfile(recipient, "chat-message", {
+        name: sender.name, fromId: sender.id,
+        preview: text.length > 100 ? text.slice(0, 97) + "…" : text
+      });
+      return json({ ok: true, message }, 201);
     }
     if (path === "/api/friends/list" && request.method === "POST") {
       const record = await this.authenticate(await this.readJson(request));
