@@ -273,3 +273,5 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 .chat-reaction.active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
 .chat-message.message-deleted{opacity:.7}
 .chat-message.message-deleted .chat-message-text{font-style:italic;color:var(--muted)}
+
+.chat-compose-context[hidden]{display:none}
