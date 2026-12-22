@@ -1,4 +1,4 @@
-import { SIGNALING_URL } from "./config.js";
+import { SIGNALING_URL, VAPID_PUBLIC_KEY } from "./config.js";
 import { showToast } from "./components/toast.js";
 
 const $ = id => document.getElementById(id);
@@ -48,6 +48,78 @@ function profileRow(item, actionText, action) {
   }
   return row;
 }
+
+function decodeVapidKey(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+async function refreshNotificationButton() {
+  const button = $("enable-notifications");
+  if (!button) return;
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    button.disabled = true;
+    button.textContent = "Not supported";
+    $("notification-help").textContent = "This browser does not support Web Push notifications.";
+    return;
+  }
+  try {
+    const registration = await navigator.serviceWorker.register("./sw.js");
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription && Notification.permission === "granted") {
+      button.textContent = "Enabled";
+      $("notification-help").textContent = "Push notifications are enabled on this device.";
+    } else if (Notification.permission === "denied") {
+      button.textContent = "Blocked";
+      $("notification-help").textContent = "Notifications are blocked. Allow them in your browser's site settings.";
+    } else {
+      button.textContent = "Enable";
+      $("notification-help").textContent = "Get friend requests and updates when TerraNet is in the background.";
+    }
+  } catch {
+    button.textContent = "Retry";
+  }
+}
+async function enableNotifications() {
+  const button = $("enable-notifications");
+  if (!profileSession || !profile) return showToast("Create or restore your profile first.");
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    return showToast("Web Push is not supported by this browser.");
+  }
+  if (!("PushManager" in window)) return showToast("Push notifications are not supported.");
+  button.disabled = true;
+  try {
+    const permission = Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+    if (permission !== "granted") {
+      throw new Error(permission === "denied"
+        ? "Notifications are blocked. Allow them in browser site settings."
+        : "Notification permission was not granted.");
+    }
+    const registration = await navigator.serviceWorker.register("./sw.js");
+    const ready = await navigator.serviceWorker.ready;
+    const current = await ready.pushManager.getSubscription();
+    const subscription = current || await ready.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeVapidKey(VAPID_PUBLIC_KEY)
+    });
+    await api("/api/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify(authBody({ subscription: subscription.toJSON() }))
+    });
+    button.textContent = "Enabled";
+    $("notification-help").textContent = "Push notifications are enabled on this device.";
+    showToast("Notifications enabled on this device.");
+  } catch (error) {
+    showToast(error.message || "Could not enable notifications.");
+    await refreshNotificationButton();
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderProfile() {
   $("profile-create-card").hidden = true;
   $("profile-dashboard").hidden = false;
@@ -57,6 +129,7 @@ function renderProfile() {
   $("profile-visibility-badge").dataset.visibility = profile.visibility;
   $("profile-edit-name").value = profile.name;
   $("profile-edit-visibility").value = profile.visibility;
+  refreshNotificationButton();
 }
 async function refreshSocial() {
   const [inbox, friends] = await Promise.all([
@@ -152,6 +225,7 @@ async function sendRequest(targetId) {
   await refreshSocial();
 }
 $("create-profile").addEventListener("click", createProfile);
+$("enable-notifications").addEventListener("click", enableNotifications);
 $("save-profile").addEventListener("click", saveProfile);
 $("profile-search").addEventListener("click", searchProfiles);
 $("profile-search-input").addEventListener("keydown", e => { if (e.key === "Enter") searchProfiles(); });
