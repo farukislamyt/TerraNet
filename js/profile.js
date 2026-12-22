@@ -233,7 +233,7 @@ function renderDiscoverProfiles(items) {
       }
     });
     const action = row.querySelector("button");
-    if (action && (alreadyFriend || requested || !profileSession)) action.disabled = true;
+    if (action && (alreadyFriend || requested)) action.disabled = true;
     box.append(row);
   }
 }
