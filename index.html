@@ -24,6 +24,7 @@
     <aside class="sidebar" id="sidebar">
       <p class="eyebrow">TERRANET</p>
       <nav><a class="nav-link active" href="./">⌂ <span>Network</span></a></nav>
+      <nav class="secondary-nav"><a class="nav-link" href="#profile-section">♙ <span>Profile & Friends</span></a></nav>
       <div class="sidebar-note"><span class="status-pill">ANONYMOUS</span><p>No account. No registration. Just a private device connection.</p></div>
       <p class="sidebar-foot">TerraNet · Phase 1</p>
     </aside>
@@ -67,11 +68,54 @@
         </div>
       </section>
 
+      <section id="profile-section" class="profile-section">
+        <div class="section-heading"><div><p class="eyebrow">YOUR IDENTITY</p><h2>Profile & Friends</h2></div><span class="muted">Anonymous profile</span></div>
+        <div id="profile-create-card" class="profile-card">
+          <h3>Create your TerraNet profile</h3>
+          <p>Your profile ID is generated automatically. Save it to let friends find you.</p>
+          <label class="field-label" for="profile-name-input">DISPLAY NAME</label>
+          <input id="profile-name-input" maxlength="32" autocomplete="nickname" placeholder="Enter your name">
+          <label class="field-label" for="profile-visibility-input">VISIBILITY</label>
+          <select id="profile-visibility-input"><option value="public">Public — discoverable by name</option><option value="private">Private — add by ID only</option></select>
+          <button class="primary-button" id="create-profile" type="button">Create Profile →</button>
+        </div>
+        <div id="profile-dashboard" hidden>
+          <div class="profile-card">
+            <div class="profile-card-head"><div><span class="field-label">YOUR PROFILE</span><h3 id="profile-display-name">—</h3></div><span id="profile-visibility-badge" class="profile-visibility">Private</span></div>
+            <div class="profile-id-row"><code id="profile-display-id"></code><button class="secondary-button" id="copy-profile-id" type="button">Copy ID</button></div>
+            <div class="profile-edit-grid">
+              <div><label class="field-label" for="profile-edit-name">NAME</label><input id="profile-edit-name" maxlength="32"></div>
+              <div><label class="field-label" for="profile-edit-visibility">VISIBILITY</label><select id="profile-edit-visibility"><option value="public">Public</option><option value="private">Private</option></select></div>
+            </div>
+            <div class="profile-actions"><button class="primary-button" id="save-profile" type="button">Save Profile</button><button class="secondary-button" id="profile-signout" type="button">Sign out</button></div>
+          </div>
+          <div class="profile-grid">
+            <div class="profile-card">
+              <h3>Find people</h3><p>Public profiles can be searched by name. Private profiles can only be added with their exact ID.</p>
+              <label class="field-label" for="profile-search-input">SEARCH PUBLIC PROFILES</label>
+              <div class="profile-search-row"><input id="profile-search-input" maxlength="32" placeholder="Search by name"><button class="secondary-button" id="profile-search" type="button">Search</button></div>
+              <div id="profile-search-results" class="profile-list" aria-live="polite"></div>
+              <div class="profile-divider"></div>
+              <label class="field-label" for="friend-id-input">ADD PRIVATE OR PUBLIC PROFILE BY ID</label>
+              <div class="profile-search-row"><input id="friend-id-input" maxlength="15" placeholder="TN-XXXXXXXXXXXX"><button class="secondary-button" id="send-friend-id" type="button">Send Request</button></div>
+            </div>
+            <div class="profile-card">
+              <h3>Friend requests <span id="request-count" class="count-pill">0</span></h3>
+              <div id="friend-requests" class="profile-list" aria-live="polite"><p class="profile-empty">No pending requests.</p></div>
+              <div class="profile-divider"></div>
+              <h3>Friends <span id="friend-count" class="count-pill">0</span></h3>
+              <div id="friend-list" class="profile-list"><p class="profile-empty">No friends added yet.</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section class="info-strip"><div class="info-icon">↻</div><div><strong>Session recovery is built in</strong><p>Refresh or briefly lose your connection? TerraNet restores your saved Network session and attempts to reconnect automatically.</p></div></section>
       <footer class="footer"><span>© <span id="year"></span> TerraNet</span><span>Anonymous · Local-first · Peer-to-peer</span></footer>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="./js/profile.js"></script>
   <script type="module" src="./js/network-app.js"></script>
 </body>
 </html>
