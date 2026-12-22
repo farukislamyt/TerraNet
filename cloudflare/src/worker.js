@@ -508,9 +508,56 @@ export class TerraDirectory extends DurableObject {
       const conversationId = [record.id, friendId].sort().join("_");
       const prefix = "message:" + conversationId + ":";
       const stored = await this.ctx.storage.list({ prefix, reverse: true, limit: 100 });
-      const messages = Array.from(stored.values()).reverse();
-      await this.ctx.storage.put("chatread:" + conversationId + ":" + record.id, Date.now());
+      const entries = Array.from(stored.entries()).reverse();
+      const now = Date.now();
+      const messages = [];
+      for (const [key, message] of entries) {
+        if (message.toId === record.id && !message.deliveredAt) {
+          message.deliveredAt = now;
+          await this.ctx.storage.put(key, message);
+        }
+        messages.push(message);
+      }
+      await this.ctx.storage.put("chatread:" + conversationId + ":" + record.id, now);
       return json({ messages, friend: { id: friend.id, name: friend.name } });
+    }
+    if (path === "/api/chats/message-action" && request.method === "POST") {
+      const body = await this.readJson(request), actor = await this.authenticate(body);
+      if (!actor) return json({ error: "Profile session is invalid." }, 401);
+      const friendId = typeof body.friendId === "string" ? body.friendId.toUpperCase() : "";
+      const messageId = typeof body.messageId === "string" ? body.messageId : "";
+      const action = body.action;
+      if (!(actor.friends || []).some(item => item.id === friendId)) return json({ error: "You can only manage messages with accepted friends." }, 403);
+      const friend = await this.ctx.storage.get("profile:" + friendId);
+      if (!friend || !(friend.friends || []).some(item => item.id === actor.id)) return json({ error: "Friend connection was not found." }, 403);
+      const conversationId = [actor.id, friendId].sort().join("_");
+      const prefix = "message:" + conversationId + ":";
+      const stored = await this.ctx.storage.list({ prefix, reverse: true, limit: 1000 });
+      let targetKey = null, target = null;
+      for (const [key, value] of stored) if (value.id === messageId) { targetKey = key; target = value; break; }
+      if (!target) return json({ error: "Message not found." }, 404);
+      if (action === "edit") {
+        const text = typeof body.text === "string" ? body.text.trim() : "";
+        if (target.fromId !== actor.id) return json({ error: "You can only edit your own messages." }, 403);
+        if (!text || text.length > 4000) return json({ error: "Message must contain 1–4,000 characters." }, 400);
+        target.text = text;
+        target.editedAt = Date.now();
+      } else if (action === "delete") {
+        if (target.fromId !== actor.id) return json({ error: "You can only delete your own messages." }, 403);
+        target.deletedAt = Date.now();
+        target.text = "";
+        target.replyTo = null;
+        target.reactions = {};
+      } else if (action === "react") {
+        const emoji = typeof body.emoji === "string" ? body.emoji : "";
+        if (!["👍", "❤️", "😂", "😮", "😢", "🙏"].includes(emoji)) return json({ error: "Reaction is not supported." }, 400);
+        target.reactions ||= {};
+        const users = Array.isArray(target.reactions[emoji]) ? target.reactions[emoji] : [];
+        target.reactions[emoji] = users.includes(actor.id) ? users.filter(id => id !== actor.id) : [...users, actor.id];
+        if (!target.reactions[emoji].length) delete target.reactions[emoji];
+      } else return json({ error: "Unsupported message action." }, 400);
+      await this.ctx.storage.put(targetKey, target);
+      return json({ ok: true, message: target });
     }
     if (path === "/api/chats/send" && request.method === "POST") {
       const body = await this.readJson(request), sender = await this.authenticate(body);
@@ -534,8 +581,16 @@ export class TerraDirectory extends DurableObject {
         fromName: sender.name,
         toId: recipient.id,
         text,
+        replyTo: null,
+        reactions: {},
         createdAt
       };
+      if (typeof body.replyToId === "string" && body.replyToId) {
+        const existing = await this.ctx.storage.list({ prefix: "message:" + conversationId + ":", reverse: true, limit: 1000 });
+        const reply = Array.from(existing.values()).find(item => item.id === body.replyToId && !item.deletedAt);
+        if (!reply) return json({ error: "The message you are replying to is no longer available." }, 404);
+        message.replyTo = { id: reply.id, fromId: reply.fromId, fromName: reply.fromName, text: reply.text.slice(0, 180) };
+      }
       const key = "message:" + conversationId + ":" + String(createdAt).padStart(13, "0") + ":" + message.id;
       await this.ctx.storage.put(key, message);
       await this.notifyProfile(recipient, "chat-message", {
