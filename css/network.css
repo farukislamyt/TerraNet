@@ -182,3 +182,18 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 .bottom-nav-item{gap:4px}
 .bottom-nav-item.active .bottom-nav-icon{stroke-width:2}
 @media(min-width:701px){.bottom-nav-item{gap:8px}.bottom-nav-icon{width:19px;height:19px}}
+
+/* Discover public profile directory */
+.discover-directory{margin:0 0 24px;padding:19px}
+.directory-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.directory-heading h2{font-size:19px;letter-spacing:-.4px;margin:0}
+.directory-subtitle{font-size:11px;color:var(--muted);line-height:1.5;margin:6px 0 0}
+.directory-refresh{width:38px;height:38px;margin:0;flex:none;font-size:19px}
+.directory-search{display:block;width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:13px}
+.directory-search:focus{outline:2px solid var(--accent);outline-offset:1px}
+.directory-meta{display:flex;justify-content:space-between;gap:10px;margin:11px 1px 8px;color:var(--muted);font-size:10px}
+.directory-list{display:grid;gap:8px}
+.directory-list .profile-list-row{padding:11px}
+.directory-list .profile-list-details strong{font-size:12px}
+.directory-list .secondary-button{min-width:96px}
+@media(max-width:700px){.discover-directory{padding:16px;margin-bottom:20px}.directory-heading h2{font-size:18px}.directory-meta{font-size:9px}}
