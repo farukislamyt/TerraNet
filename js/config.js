@@ -7,4 +7,4 @@ export const ICE_SERVERS = [
 ];
 
 // Public VAPID key for Web Push. The matching private key is stored only as a Cloudflare Worker secret.
-export const VAPID_PUBLIC_KEY = "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY.asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc";
+export const VAPID_PUBLIC_KEY = "BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc";
