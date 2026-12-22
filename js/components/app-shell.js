@@ -2,6 +2,7 @@ import { renderPageHeader } from "./page-header.js";
 import { renderBottomNav } from "./bottom-nav.js";
 import { initTheme } from "../core/theme.js";
 import { SIGNALING_URL } from "../config.js";
+import { initChatPage } from "../chat.js";
 
 initTheme();
 
@@ -56,7 +57,7 @@ socialGrid.remove();
 profilePage.append(createCard, dashboard, searchCard);
 main.replaceChildren(discover, friends, chats, files, profilePage);
 
-chats.innerHTML = '<div class="empty-page"><span class="empty-page-icon">✉</span><h2>Chats</h2><p>Private messages, audio calls and video calls will be available here.</p><span class="coming-soon">Coming soon</span></div>';
+initChatPage();
 files.innerHTML = '<div class="empty-page"><span class="empty-page-icon">▤</span><h2>Files</h2><p>Share documents, photos and videos directly with your friends.</p><span class="coming-soon">Coming soon</span></div>';
 
 let currentPage = "discover";
