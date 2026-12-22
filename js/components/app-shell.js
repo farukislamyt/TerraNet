@@ -1,5 +1,8 @@
 import { renderPageHeader } from "./page-header.js";
 import { renderBottomNav } from "./bottom-nav.js";
+import { initTheme } from "../core/theme.js";
+
+initTheme();
 
 const $ = id => document.getElementById(id);
 const pages = [
@@ -27,13 +30,8 @@ const profilePage = document.createElement("section");
 profilePage.id = "page-profile";
 profilePage.className = "app-page";
 
-const hero = main.querySelector(".hero");
-const home = $("home-view");
-const active = $("active-view");
-const profileSection = $("profile-section");
 const createCard = $("profile-create-card");
 const dashboard = $("profile-dashboard");
-const dashboardCard = dashboard.querySelector(":scope > .profile-card");
 const socialGrid = dashboard.querySelector(".profile-grid");
 const searchCard = socialGrid.children[0];
 const friendsCard = socialGrid.children[1];
@@ -51,13 +49,10 @@ directory.innerHTML = `
   <div id="discover-profiles" class="directory-list" aria-live="polite"><p class="profile-empty">Loading profiles…</p></div>
 `;
 
-discover.append(directory, hero, home, active);
+discover.append(directory);
 friends.append(friendsCard);
 socialGrid.remove();
 profilePage.append(createCard, dashboard, searchCard);
-const info = main.querySelector(".info-strip");
-const footer = main.querySelector(".footer");
-discover.append(info, footer);
 main.replaceChildren(discover, friends, chats, files, profilePage);
 
 chats.innerHTML = '<div class="empty-page"><span class="empty-page-icon">✉</span><h2>Chats</h2><p>Private messages, audio calls and video calls will be available here.</p><span class="coming-soon">Coming soon</span></div>';
@@ -93,3 +88,18 @@ window.addEventListener("popstate", event => {
 });
 const initial = location.hash.slice(1);
 showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
+
+
+function updateConnectivity() {
+  const label = $("connection-label");
+  const dot = $("connection-dot");
+  if (!label) return;
+  label.textContent = navigator.onLine ? "Online" : "Offline";
+  if (dot) dot.style.background = navigator.onLine ? "var(--success)" : "var(--danger)";
+}
+window.addEventListener("online", updateConnectivity);
+window.addEventListener("offline", updateConnectivity);
+updateConnectivity();
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.warn));
+}
