@@ -382,17 +382,20 @@ export class TerraDirectory extends DurableObject {
       return json({ profile: { id: record.id, name, visibility: record.visibility, createdAt: record.createdAt } });
     }
     if (path === "/api/profiles" && request.method === "GET") {
-      const query = (url.searchParams.get("q") || "").trim().toLowerCase();
-      if (query.length < 2 || query.length > 32) return json({ error: "Search must contain 2–32 characters." }, 400);
+      const rawQuery = url.searchParams.get("q");
+      const query = typeof rawQuery === "string" ? rawQuery.trim().toLowerCase() : "";
+      if (query.length === 1 || query.length > 32) {
+        return json({ error: "Search must contain 2–32 characters, or be empty to browse all public profiles." }, 400);
+      }
       const records = await this.ctx.storage.list({ prefix: "profile:" });
       const profiles = [];
       for (const record of records.values()) {
-        if (record.visibility === "public" && record.name.toLowerCase().includes(query)) {
+        if (record.visibility === "public" && (!query || record.name.toLowerCase().includes(query))) {
           profiles.push({ id: record.id, name: record.name, visibility: "public" });
-          if (profiles.length >= 30) break;
         }
       }
-      return json({ profiles });
+      profiles.sort((a, b) => a.name.localeCompare(b.name));
+      return json({ profiles, total: profiles.length });
     }
     if (path === "/api/friends/request" && request.method === "POST") {
       const body = await this.readJson(request), sender = await this.authenticate(body);
