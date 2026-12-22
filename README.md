@@ -70,3 +70,16 @@ A network supports one creator and one joining device in this first phase. The c
 Included: Create Network, Connect Network, anonymous session tokens, WebSocket signaling, WebRTC connection establishment, automatic session restoration/reconnect, and Leave Network.
 
 Not included yet: messaging, audio/video calls, file transfer, multi-peer rooms, TURN relay, account identity, and peer identity verification.
+
+
+## Anonymous profiles and friends
+
+- Each profile receives an automatically generated ID in the form `TN-XXXXXXXXXXXX`.
+- Profile names are 2–32 characters.
+- **Public** profiles appear in name search.
+- **Private** profiles are hidden from public search and can receive requests only from someone who knows the exact profile ID.
+- Friend requests must be accepted or declined. Accepted requests add both profiles to each other's friend lists.
+- The profile session token is stored in this browser's local storage. Signing out removes it from this device but does not delete the server-side profile.
+- No email, phone number, password, or external account is required.
+
+The Cloudflare Worker uses a shared `TerraDirectory` Durable Object for profile and friend data. The initial directory is centralized and subject to Cloudflare's free-plan usage limits; it is not unlimited.
