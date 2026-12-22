@@ -196,6 +196,58 @@ async function saveProfile() {
   } catch (error) { showToast(error.message); }
   finally { $("save-profile").disabled = false; }
 }
+const sentRequests = new Set();
+
+function renderDiscoverProfiles(items) {
+  const box = $("discover-profiles");
+  if (!box) return;
+  const query = $("discover-search").value.trim().toLowerCase();
+  const visible = items.filter(item => item.id !== profile?.id &&
+    (!query || item.name.toLowerCase().includes(query)));
+  $("discover-count").textContent = visible.length + (visible.length === 1 ? " public profile" : " public profiles");
+  box.replaceChildren();
+  if (!visible.length) {
+    box.append(element("p", "profile-empty", query ? "No matching public profiles." : "No public profiles are available yet."));
+    return;
+  }
+  for (const item of visible) {
+    const alreadyFriend = Array.isArray(profile?.friends) && profile.friends.some(friend => friend.id === item.id);
+    const requested = sentRequests.has(item.id);
+    const buttonText = alreadyFriend ? "Friends" : requested ? "Request sent" : profileSession ? "Add friend" : "Create profile";
+    const row = profileRow(item, buttonText, async button => {
+      if (!profileSession) {
+        showToast("Create your profile in the Profile tab to add friends.");
+        return;
+      }
+      button.disabled = true;
+      try {
+        await sendRequest(item.id);
+        sentRequests.add(item.id);
+        button.textContent = "Request sent";
+      } catch (error) {
+        showToast(error.message);
+        button.disabled = false;
+      }
+    });
+    const action = row.querySelector("button");
+    if (action && (alreadyFriend || requested || !profileSession)) action.disabled = true;
+    box.append(row);
+  }
+}
+let discoverProfiles = [];
+async function loadDiscoverProfiles() {
+  const box = $("discover-profiles");
+  if (!box) return;
+  box.replaceChildren(element("p", "profile-empty", "Loading public profiles…"));
+  try {
+    const data = await api("/api/profiles");
+    discoverProfiles = Array.isArray(data.profiles) ? data.profiles : [];
+    renderDiscoverProfiles(discoverProfiles);
+  } catch (error) {
+    box.replaceChildren(element("p", "profile-empty", error.message || "Could not load public profiles."));
+  }
+}
+
 async function searchProfiles() {
   const query = $("profile-search-input").value.trim();
   if (query.length < 2) return showToast("Enter at least 2 characters to search.");
@@ -228,6 +280,11 @@ $("create-profile").addEventListener("click", createProfile);
 $("enable-notifications").addEventListener("click", enableNotifications);
 $("save-profile").addEventListener("click", saveProfile);
 $("profile-search").addEventListener("click", searchProfiles);
+$("discover-refresh")?.addEventListener("click", loadDiscoverProfiles);
+$("discover-search")?.addEventListener("input", () => renderDiscoverProfiles(discoverProfiles));
+window.addEventListener("terranet:pagechange", event => {
+  if (event.detail?.page === "discover") loadDiscoverProfiles();
+});
 $("profile-search-input").addEventListener("keydown", e => { if (e.key === "Enter") searchProfiles(); });
 $("send-friend-id").addEventListener("click", async () => {
   try { await sendRequest($("friend-id-input").value); }
@@ -245,6 +302,7 @@ $("copy-profile-id").addEventListener("click", async () => {
 });
 
 profileSession = savedSession();
+loadDiscoverProfiles();
 if (profileSession) {
   loadProfile().catch(error => {
     console.warn("[TerraNet] Profile restore failed:", error);
