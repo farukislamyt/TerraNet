@@ -31,6 +31,7 @@ jobs:
           node --input-type=module --check < js/components/bottom-nav.js
           node --input-type=module --check < js/network-app.js
           node --input-type=module --check < js/profile.js
+          node --input-type=module --check < js/chat.js
           node --input-type=module --check < js/config.js
           node --input-type=module --check < sw.js
           node --input-type=module --check < cloudflare/src/worker.js
