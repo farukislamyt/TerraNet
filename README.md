@@ -83,3 +83,16 @@ Not included yet: messaging, audio/video calls, file transfer, multi-peer rooms,
 - No email, phone number, password, or external account is required.
 
 The Cloudflare Worker uses a shared `TerraDirectory` Durable Object for profile and friend data. The initial directory is centralized and subject to Cloudflare's free-plan usage limits; it is not unlimited.
+
+
+## PWA push notifications
+
+- The service worker displays Web Push notifications while the PWA is backgrounded or the device is locked, where supported by the browser and operating system.
+- Users must create/restore a TerraNet profile and explicitly enable notifications on each device.
+- Friend requests and accepted friend requests trigger push notifications.
+- Push delivery depends on browser push services, network availability, OS notification settings, and battery policies. Delivery is not guaranteed at an exact time.
+- A background PWA cannot guarantee that an active WebRTC connection or future audio/video call remains alive while the device sleeps. Native Android/iOS apps are required for stronger background call execution.
+
+### Configure the Worker secret once
+
+Set the Cloudflare Worker secret named VAPID_PRIVATE_KEY to the private key supplied by the project maintainer. Never commit this value to GitHub or put it in frontend JavaScript. The matching public key is already included in js/config.js.
