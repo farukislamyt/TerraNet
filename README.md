@@ -74,7 +74,7 @@ Not included yet: messaging, audio/video calls, file transfer, multi-peer rooms,
 
 ## Anonymous profiles and friends
 
-- Each profile receives an automatically generated ID in the form `TN-XXXXXXXXXXXX`.
+- Each profile receives an automatically generated ID in the form `TN-XXXXXXXXXXXXXXXXXXXX`.
 - Profile names are 2–32 characters.
 - **Public** profiles appear in name search.
 - **Private** profiles are hidden from public search and can receive requests only from someone who knows the exact profile ID.
