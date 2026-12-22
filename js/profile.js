@@ -167,6 +167,7 @@ async function refreshSocial() {
   $("friend-count").textContent = String(friends.friends.length);
   if (!friends.friends.length) friendBox.append(element("p", "profile-empty", "No friends added yet."));
   for (const friend of friends.friends) friendBox.append(profileRow(friend));
+  renderDiscoverProfiles(discoverProfiles);
 }
 async function loadProfile() {
   const data = await api("/api/profile/me", { method: "POST", body: JSON.stringify(authBody()) });
