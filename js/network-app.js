@@ -208,7 +208,7 @@ $("network-id-input").addEventListener("keydown", e => { if (e.key === "Enter") 
 $("theme-toggle").addEventListener("click", () => {
   const light = document.body.classList.toggle("light"); localStorage.setItem("terranet-theme", light ? "light" : "dark");
 });
-$("menu-toggle").addEventListener("click", () => $("sidebar").classList.toggle("open"));
+$("menu-toggle")?.addEventListener("click", () => $("sidebar").classList.toggle("open"));
 $("year").textContent = new Date().getFullYear();
 window.addEventListener("online", () => { $("connection-label").textContent = "Internet available"; connect(); });
 window.addEventListener("offline", () => { $("connection-label").textContent = "Internet offline"; status("Offline — Network session saved", "warning"); });
