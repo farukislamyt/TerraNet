@@ -387,12 +387,19 @@ export class TerraDirectory extends DurableObject {
       if (query.length === 1 || query.length > 32) {
         return json({ error: "Search must contain 2–32 characters, or be empty to browse all public profiles." }, 400);
       }
-      const records = await this.ctx.storage.list({ prefix: "profile:" });
       const profiles = [];
-      for (const record of records.values()) {
-        if (record.visibility === "public" && (!query || record.name.toLowerCase().includes(query))) {
-          profiles.push({ id: record.id, name: record.name, visibility: "public" });
+      let cursor;
+      while (true) {
+        const options = { prefix: "profile:", limit: 1000 };
+        if (cursor) options.startAfter = cursor;
+        const records = await this.ctx.storage.list(options);
+        for (const [key, record] of records) {
+          if (record.visibility === "public" && (!query || record.name.toLowerCase().includes(query))) {
+            profiles.push({ id: record.id, name: record.name, visibility: "public" });
+          }
+          cursor = key;
         }
+        if (records.size < 1000) break;
       }
       profiles.sort((a, b) => a.name.localeCompare(b.name));
       return json({ profiles, total: profiles.length });
