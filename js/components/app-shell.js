@@ -1,6 +1,7 @@
 import { renderPageHeader } from "./page-header.js";
 import { renderBottomNav } from "./bottom-nav.js";
 import { initTheme } from "../core/theme.js";
+import { SIGNALING_URL } from "../config.js";
 
 initTheme();
 
@@ -76,7 +77,7 @@ function showPage(id, push = true) {
     showBack: id !== "discover",
     onBack: () => showPage("discover")
   });
-  updateConnectivity();
+  paintConnectionStatus();
   renderBottomNav(navRoot, pages, id, next => showPage(next));
   document.title = meta.title + " — TerraNet";
   if (push) history.pushState({ terranetPage: id }, "", "#" + id);
@@ -91,16 +92,50 @@ const initial = location.hash.slice(1);
 showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
 
 
-function updateConnectivity() {
+let connectionState = "checking";
+let healthCheckRunning = false;
+
+function paintConnectionStatus() {
+  const status = $("connection-status");
   const label = $("connection-label");
-  const dot = $("connection-dot");
-  if (!label) return;
-  label.textContent = navigator.onLine ? "Online" : "Offline";
-  if (dot) dot.style.background = navigator.onLine ? "var(--success)" : "var(--danger)";
+  if (!status || !label) return;
+  const labels = { checking: "Connecting", connected: "Connected", failed: "Connection failed" };
+  status.dataset.state = connectionState;
+  status.title = connectionState === "connected" ? "TerraNet server is reachable" : connectionState === "checking" ? "Checking TerraNet server connection" : "TerraNet server is unreachable";
+  label.textContent = labels[connectionState];
 }
-window.addEventListener("online", updateConnectivity);
-window.addEventListener("offline", updateConnectivity);
-updateConnectivity();
+
+async function checkServerConnection() {
+  if (healthCheckRunning) return;
+  if (!navigator.onLine) { connectionState = "failed"; paintConnectionStatus(); return; }
+  healthCheckRunning = true;
+  connectionState = "checking";
+  paintConnectionStatus();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${SIGNALING_URL}/api/health`, { method: "GET", cache: "no-store", credentials: "omit", signal: controller.signal, headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error(`Health check returned ${response.status}`);
+    const health = await response.json();
+    if (health?.ok !== true || health?.service !== "TerraNet Signaling") throw new Error("Unexpected health response");
+    connectionState = "connected";
+  } catch (error) {
+    connectionState = "failed";
+    console.warn("TerraNet server health check failed:", error);
+  } finally {
+    window.clearTimeout(timeout);
+    healthCheckRunning = false;
+    paintConnectionStatus();
+  }
+}
+
+window.addEventListener("online", checkServerConnection);
+window.addEventListener("offline", () => { connectionState = "failed"; paintConnectionStatus(); });
+window.addEventListener("focus", checkServerConnection);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkServerConnection(); });
+paintConnectionStatus();
+checkServerConnection();
+window.setInterval(checkServerConnection, 30000);
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.warn));
 }
