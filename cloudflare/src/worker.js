@@ -20,7 +20,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
     if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "TerraNet Signaling", version: 2 });
+      return json({ ok: true, service: "TerraNet Signaling", version: 3, push: "webpush-aes128gcm" });
     }
     if (url.pathname === "/api/push/public-key" && request.method === "GET") {
       return json({ publicKey: "BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc" });
