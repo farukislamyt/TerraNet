@@ -487,7 +487,7 @@ export class TerraDirectory extends DurableObject {
         }
         chats.push({
           friend: { id: friend.id, name: friend.name },
-          lastMessage: last ? { text: last.text, fromId: last.fromId, createdAt: last.createdAt } : null,
+          lastMessage: last ? { text: last.deletedAt ? "This message was deleted" : last.text, fromId: last.fromId, createdAt: last.createdAt } : null,
           unread
         });
       }
