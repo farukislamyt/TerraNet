@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101827">
-  <meta name="description" content="Create a private TerraNet network or connect to another device.">
+  <meta name="description" content="Discover public TerraNet profiles, connect with friends, and share directly.">
   <meta name="application-name" content="TerraNet">
-  <title>TerraNet — Connect devices</title>
+  <title>TerraNet — Discover people</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/network.css">
@@ -15,45 +15,6 @@
   <div id="page-header-root"></div>
   <div class="app-shell">
     <main class="main-content">
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow">PRIVATE DEVICE NETWORK</p>
-          <h1>Connect devices.<br><span>Simply.</span></h1>
-          <p class="intro">Create a network or join one created by another device. Your session stays saved when you refresh this page.</p>
-        </div>
-        <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="core">T</div><i class="node node-a"></i><i class="node node-b"></i><i class="node node-c"></i></div>
-      </section>
-
-      <section id="home-view" class="home-view">
-        <div class="section-heading"><div><p class="eyebrow">GET STARTED</p><h2>Choose what you want to do</h2></div><span class="muted">No account required</span></div>
-        <div class="choice-grid">
-          <article class="choice-card">
-            <div class="choice-icon">＋</div><p class="eyebrow">START A NETWORK</p><h3>Create Network</h3>
-            <p>Create a private network and wait for another device to join using your Network ID.</p>
-            <button class="primary-button" id="create-network" type="button">Create Network <span>→</span></button>
-          </article>
-          <article class="choice-card">
-            <div class="choice-icon join-icon">⌁</div><p class="eyebrow">JOIN A NETWORK</p><h3>Connect Network</h3>
-            <p>Enter the Network ID shared by another device to join its network.</p>
-            <label class="field-label" for="network-id-input">Network ID</label>
-            <input id="network-id-input" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="Paste 64-character Network ID">
-            <button class="primary-button" id="join-network" type="button">Connect Network <span>→</span></button>
-          </article>
-        </div>
-        <p class="privacy-note"><span>◆</span> Anonymous sessions. Network IDs are private—share them only with the intended person.</p>
-      </section>
-
-      <section id="active-view" class="active-view" hidden>
-        <div class="active-card">
-          <div class="active-heading"><div><p class="eyebrow">YOUR NETWORK</p><h2>Network session</h2></div><span class="state-pill" id="network-status" data-state="waiting">Waiting for peer…</span></div>
-          <div class="network-id-block"><span class="field-label">NETWORK ID</span><code id="active-network-id"></code><button class="secondary-button" id="copy-network-id" type="button">Copy ID</button></div>
-          <div class="session-details"><div><span class="field-label">YOUR ROLE</span><strong id="network-role">Network creator</strong></div><div><span class="field-label">PEER CONNECTION</span><strong id="peer-state" data-state="waiting">Waiting for peer…</strong></div></div>
-          <p class="network-message" id="network-message">Keep this page open while another device joins.</p>
-          <div class="connection-steps"><div><i>1</i><span>Share your Network ID</span></div><div><i>2</i><span>Wait for the other device</span></div><div><i>3</i><span>Both devices show Connected</span></div></div>
-          <button class="leave-button" id="leave-network" type="button">Leave Network</button>
-        </div>
-      </section>
-
       <section id="profile-section" class="profile-section">
         <div class="section-heading"><div><p class="eyebrow">YOUR IDENTITY</p><h2>Profile & Friends</h2></div><span class="muted">Anonymous profile</span></div>
         <div id="profile-create-card" class="profile-card">
@@ -105,6 +66,5 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script type="module" src="./js/components/app-shell.js"></script>
   <script type="module" src="./js/profile.js"></script>
-  <script type="module" src="./js/network-app.js"></script>
 </body>
 </html>
