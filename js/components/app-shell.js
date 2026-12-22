@@ -63,6 +63,10 @@ let currentPage = "discover";
 const headerRoot = $("page-header-root");
 const navRoot = $("bottom-nav-root");
 
+let connectionState = "checking";
+let healthCheckRunning = false;
+
+
 function showPage(id, push = true) {
   if (!pages.some(page => page.id === id)) id = "discover";
   currentPage = id;
@@ -91,9 +95,6 @@ window.addEventListener("popstate", event => {
 const initial = location.hash.slice(1);
 showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
 
-
-let connectionState = "checking";
-let healthCheckRunning = false;
 
 function paintConnectionStatus() {
   const status = $("connection-status");
