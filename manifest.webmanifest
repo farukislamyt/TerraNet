@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "TerraNet — Private Network",
+  "name": "TerraNet — Discover and Connect",
   "short_name": "TerraNet",
-  "description": "Create a private device network or connect to another device anonymously.",
+  "description": "Discover public profiles, make friends, chat and share files with TerraNet.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
