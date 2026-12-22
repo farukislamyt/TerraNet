@@ -76,6 +76,7 @@ function showPage(id, push = true) {
     showBack: id !== "discover",
     onBack: () => showPage("discover")
   });
+  updateConnectivity();
   renderBottomNav(navRoot, pages, id, next => showPage(next));
   document.title = meta.title + " — TerraNet";
   if (push) history.pushState({ terranetPage: id }, "", "#" + id);
