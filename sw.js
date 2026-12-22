@@ -1,4 +1,4 @@
-const CACHE_NAME = "terranet-shell-v9";
+const CACHE_NAME = "terranet-shell-v10";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -46,4 +46,38 @@ self.addEventListener("fetch", event => {
     }
     return response;
   })));
+});
+
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try { payload = event.data ? event.data.json() : {}; } catch {}
+    const title = payload.title || "TerraNet";
+    const options = {
+      body: payload.body || "You have new activity. Open TerraNet to check.",
+      icon: "./assets/icons/icon.svg",
+      badge: "./assets/icons/icon.svg",
+      tag: payload.tag || "terranet-activity",
+      renotify: true,
+      data: { url: payload.url || "./#profile-section" },
+      vibrate: [120, 60, 120]
+    };
+    await self.registration.showNotification(title, options);
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "./#profile-section", self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if ("focus" in client) {
+        await client.focus();
+        if ("navigate" in client) await client.navigate(target);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });
