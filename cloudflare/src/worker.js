@@ -175,40 +175,143 @@ export class TerraDirectory extends DurableObject {
     try { return await request.json(); } catch { return null; }
   }
 
+  base64urlDecode(value) {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+    return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+  }
+  base64urlEncode(value) {
+    return btoa(String.fromCharCode(...new Uint8Array(value)))
+      .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  }
+  async hkdfExtract(salt, inputKey) {
+    const key = await crypto.subtle.importKey("raw", salt, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    return new Uint8Array(await crypto.subtle.sign("HMAC", key, inputKey));
+  }
+  async hkdfExpand(prk, info, length) {
+    const key = await crypto.subtle.importKey("raw", prk, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const blocks = [];
+    let previous = new Uint8Array(0), counter = 1, size = 0;
+    while (size < length) {
+      const input = new Uint8Array(previous.length + info.length + 1);
+      input.set(previous); input.set(info, previous.length); input[input.length - 1] = counter++;
+      previous = new Uint8Array(await crypto.subtle.sign("HMAC", key, input));
+      blocks.push(previous); size += previous.length;
+    }
+    const output = new Uint8Array(length);
+    let offset = 0;
+    for (const block of blocks) {
+      const take = Math.min(block.length, length - offset);
+      output.set(block.subarray(0, take), offset); offset += take;
+      if (offset === length) break;
+    }
+    return output;
+  }
+  async encryptPushPayload(subscription, payload) {
+    const uaPublic = this.base64urlDecode(subscription.keys.p256dh);
+    const authSecret = this.base64urlDecode(subscription.keys.auth);
+    if (uaPublic.length !== 65 || authSecret.length !== 16) throw new Error("Invalid Web Push subscription keys.");
+
+    const subscriberKey = await crypto.subtle.importKey(
+      "raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []
+    );
+    const serverKeys = await crypto.subtle.generateKey(
+      { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]
+    );
+    const sharedSecret = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: "ECDH", public: subscriberKey }, serverKeys.privateKey, 256
+    ));
+    const serverPublic = new Uint8Array(await crypto.subtle.exportKey("raw", serverKeys.publicKey));
+
+    const enc = new TextEncoder();
+    const keyInfoPrefix = enc.encode("WebPush: info\\0");
+    const keyInfo = new Uint8Array(keyInfoPrefix.length + uaPublic.length + serverPublic.length);
+    keyInfo.set(keyInfoPrefix); keyInfo.set(uaPublic, keyInfoPrefix.length);
+    keyInfo.set(serverPublic, keyInfoPrefix.length + uaPublic.length);
+    const inputKeyMaterial = await this.hkdfExpand(
+      await this.hkdfExtract(authSecret, sharedSecret), keyInfo, 32
+    );
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const prk = await this.hkdfExtract(salt, inputKeyMaterial);
+    const cek = await this.hkdfExpand(prk, enc.encode("Content-Encoding: aes128gcm\\0"), 16);
+    const nonce = await this.hkdfExpand(prk, enc.encode("Content-Encoding: nonce\\0"), 12);
+    const plaintext = enc.encode(JSON.stringify(payload));
+    const padded = new Uint8Array(plaintext.length + 1);
+    padded.set(plaintext); padded[padded.length - 1] = 2;
+
+    const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+    const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: nonce, tagLength: 128 }, aesKey, padded
+    ));
+
+    const header = new Uint8Array(16 + 4 + 1 + serverPublic.length);
+    header.set(salt, 0);
+    new DataView(header.buffer).setUint32(16, 4096, false);
+    header[20] = serverPublic.length;
+    header.set(serverPublic, 21);
+    const body = new Uint8Array(header.length + ciphertext.length);
+    body.set(header); body.set(ciphertext, header.length);
+    return body;
+  }
   async vapidToken(endpoint) {
     const privateD = this.env.VAPID_PRIVATE_KEY;
     if (!privateD) throw new Error("Push notifications are not configured on the Worker.");
     const audience = new URL(endpoint).origin;
     const now = Math.floor(Date.now() / 1000);
-    const b64 = value => btoa(String.fromCharCode(...new Uint8Array(value)))
-      .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-    const enc = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const b64 = value => this.base64urlEncode(value);
+    const enc = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
     const header = enc({ typ: "JWT", alg: "ES256" });
-    const payload = enc({ aud: audience, exp: now + 12 * 60 * 60, sub: "mailto:terranet-notifications@example.com" });
+    const payload = enc({ aud: audience, exp: now + 12 * 60 * 60, sub: "mailto:farukislamyt@gmail.com" });
     const unsigned = header + "." + payload;
     const key = await crypto.subtle.importKey("jwk", {
-      kty: "EC", crv: "P-256", x: "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY", y: "asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc",
+      kty: "EC", crv: "P-256",
+      x: "l3IAnBb26N_AwbonxT7zkwqjuNrK4iZszsVCzdZ3cmY",
+      y: "asJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc",
       d: privateD, ext: true, key_ops: ["sign"]
     }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-    const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+    const signature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned)
+    );
     return unsigned + "." + b64(signature);
   }
-  async notifyProfile(profile, eventType) {
+  async notifyProfile(profile, eventType, details = {}) {
     const subscriptions = Array.isArray(profile.pushSubscriptions) ? profile.pushSubscriptions : [];
     if (!subscriptions.length || !this.env.VAPID_PRIVATE_KEY) return;
+    const messages = {
+      "friend-request": {
+        title: "New friend request",
+        body: (details.name || "Someone") + " sent you a TerraNet friend request.",
+        tag: "terranet-friend-request"
+      },
+      "friend-accepted": {
+        title: "Friend request accepted",
+        body: (details.name || "A TerraNet user") + " accepted your friend request.",
+        tag: "terranet-friend-accepted"
+      }
+    };
+    const message = messages[eventType];
+    if (!message) return;
     const expired = [];
     await Promise.all(subscriptions.map(async subscription => {
       try {
         const token = await this.vapidToken(subscription.endpoint);
+        const body = await this.encryptPushPayload(subscription, {
+          ...message, url: "./#profile-section", timestamp: Date.now()
+        });
         const response = await fetch(subscription.endpoint, {
           method: "POST",
           headers: {
             "TTL": "86400",
             "Urgency": "high",
+            "Content-Type": "application/octet-stream",
+            "Content-Encoding": "aes128gcm",
             "Authorization": "vapid t=" + token + ", k=BJdyAJwW9ujfwMG6J8U-85MKo7jayuImbM7FQs3Wd3JmasJi77mEWgS1T3g82z_vwOorDoL1hNE390yCTttJ0jc"
-          }
+          },
+          body
         });
         if (response.status === 404 || response.status === 410) expired.push(subscription.endpoint);
+        else if (!response.ok) console.warn("TerraNet push service returned HTTP", response.status);
       } catch (error) {
         console.warn("TerraNet push delivery failed:", error);
       }
@@ -218,7 +321,6 @@ export class TerraDirectory extends DurableObject {
       await this.ctx.storage.put("profile:" + profile.id, profile);
     }
   }
-
   async authenticate(body) {
     if (!body || typeof body.profileId !== "string" || typeof body.token !== "string") return null;
     const record = await this.ctx.storage.get("profile:" + body.profileId.toUpperCase());
@@ -315,7 +417,7 @@ export class TerraDirectory extends DurableObject {
         requestId, fromId: sender.id, fromName: sender.name, toId: targetId,
         status: "pending", createdAt: Date.now()
       });
-      await this.notifyProfile(target, "friend-request");
+      await this.notifyProfile(target, "friend-request", { name: sender.name });
       return json({ ok: true, message: "Friend request sent to " + target.name + "." }, 201);
     }
     if (path === "/api/friends/inbox" && request.method === "POST") {
@@ -347,7 +449,7 @@ export class TerraDirectory extends DurableObject {
           await this.ctx.storage.put("profile:" + sender.id, sender);
         }
         await this.ctx.storage.put("profile:" + record.id, record);
-        if (sender) await this.notifyProfile(sender, "friend-accepted");
+        if (sender) await this.notifyProfile(sender, "friend-accepted", { name: record.name });
       }
       return json({ ok: true });
     }
