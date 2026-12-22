@@ -1,0 +1,81 @@
+import { renderPageHeader } from "./page-header.js";
+import { renderBottomNav } from "./bottom-nav.js";
+
+const $ = id => document.getElementById(id);
+const pages = [
+  { id: "discover", title: "Discover", icon: "compass" },
+  { id: "friends", title: "Friends", icon: "users" },
+  { id: "chats", title: "Chats", icon: "message-circle" },
+  { id: "files", title: "Files", icon: "folder" },
+  { id: "profile", title: "Profile", icon: "user-round" }
+];
+
+const main = document.querySelector(".main-content");
+const discover = document.createElement("section");
+discover.id = "page-discover";
+discover.className = "app-page";
+const friends = document.createElement("section");
+friends.id = "page-friends";
+friends.className = "app-page";
+const chats = document.createElement("section");
+chats.id = "page-chats";
+chats.className = "app-page";
+const files = document.createElement("section");
+files.id = "page-files";
+files.className = "app-page";
+const profilePage = document.createElement("section");
+profilePage.id = "page-profile";
+profilePage.className = "app-page";
+
+const hero = main.querySelector(".hero");
+const home = $("home-view");
+const active = $("active-view");
+const profileSection = $("profile-section");
+const createCard = $("profile-create-card");
+const dashboard = $("profile-dashboard");
+const dashboardCard = dashboard.querySelector(":scope > .profile-card");
+const socialGrid = dashboard.querySelector(".profile-grid");
+const searchCard = socialGrid.children[0];
+const friendsCard = socialGrid.children[1];
+
+discover.append(hero, home, active, searchCard);
+friends.append(friendsCard);
+profilePage.append(createCard, dashboardCard);
+if (dashboard) dashboard.replaceChildren(dashboardCard);
+const info = main.querySelector(".info-strip");
+const footer = main.querySelector(".footer");
+discover.append(info, footer);
+main.replaceChildren(discover, friends, chats, files, profilePage);
+
+chats.innerHTML = '<div class="empty-page"><span class="empty-page-icon">✉</span><h2>Chats</h2><p>Private messages, audio calls and video calls will be available here.</p><span class="coming-soon">Coming soon</span></div>';
+files.innerHTML = '<div class="empty-page"><span class="empty-page-icon">▤</span><h2>Files</h2><p>Share documents, photos and videos directly with your friends.</p><span class="coming-soon">Coming soon</span></div>';
+
+let currentPage = "discover";
+const headerRoot = $("page-header-root");
+const navRoot = $("bottom-nav-root");
+
+function showPage(id, push = true) {
+  if (!pages.some(page => page.id === id)) id = "discover";
+  currentPage = id;
+  for (const page of pages) {
+    const view = $("page-" + page.id);
+    view.hidden = page.id !== id;
+  }
+  const meta = pages.find(page => page.id === id);
+  renderPageHeader(headerRoot, {
+    title: meta.title,
+    showBack: id !== "discover",
+    onBack: () => showPage("discover")
+  });
+  renderBottomNav(navRoot, pages, id, next => showPage(next));
+  document.title = meta.title + " — TerraNet";
+  if (push) history.pushState({ terranetPage: id }, "", "#" + id);
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+
+window.addEventListener("popstate", event => {
+  const hash = location.hash.slice(1);
+  showPage(pages.some(page => page.id === hash) ? hash : "discover", false);
+});
+const initial = location.hash.slice(1);
+showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
