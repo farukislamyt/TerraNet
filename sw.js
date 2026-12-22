@@ -1,4 +1,4 @@
-const CACHE_NAME = "terranet-shell-v13";
+const CACHE_NAME = "terranet-shell-v14";
 const APP_SHELL = [
   "./",
   "./index.html",
