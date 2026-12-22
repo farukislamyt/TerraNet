@@ -182,7 +182,7 @@ export class TerraDirectory extends DurableObject {
   }
   base64urlEncode(value) {
     return btoa(String.fromCharCode(...new Uint8Array(value)))
-      .replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+      .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   }
   async hkdfExtract(salt, inputKey) {
     const key = await crypto.subtle.importKey("raw", salt, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -224,7 +224,7 @@ export class TerraDirectory extends DurableObject {
     const serverPublic = new Uint8Array(await crypto.subtle.exportKey("raw", serverKeys.publicKey));
 
     const enc = new TextEncoder();
-    const keyInfoPrefix = enc.encode("WebPush: info\\0");
+    const keyInfoPrefix = enc.encode("WebPush: info\0");
     const keyInfo = new Uint8Array(keyInfoPrefix.length + uaPublic.length + serverPublic.length);
     keyInfo.set(keyInfoPrefix); keyInfo.set(uaPublic, keyInfoPrefix.length);
     keyInfo.set(serverPublic, keyInfoPrefix.length + uaPublic.length);
@@ -234,8 +234,8 @@ export class TerraDirectory extends DurableObject {
 
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const prk = await this.hkdfExtract(salt, inputKeyMaterial);
-    const cek = await this.hkdfExpand(prk, enc.encode("Content-Encoding: aes128gcm\\0"), 16);
-    const nonce = await this.hkdfExpand(prk, enc.encode("Content-Encoding: nonce\\0"), 12);
+    const cek = await this.hkdfExpand(prk, enc.encode("Content-Encoding: aes128gcm\0"), 16);
+    const nonce = await this.hkdfExpand(prk, enc.encode("Content-Encoding: nonce\0"), 12);
     const plaintext = enc.encode(JSON.stringify(payload));
     const padded = new Uint8Array(plaintext.length + 1);
     padded.set(plaintext); padded[padded.length - 1] = 2;
@@ -260,7 +260,7 @@ export class TerraDirectory extends DurableObject {
     const audience = new URL(endpoint).origin;
     const now = Math.floor(Date.now() / 1000);
     const b64 = value => this.base64urlEncode(value);
-    const enc = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+    const enc = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
     const header = enc({ typ: "JWT", alg: "ES256" });
     const payload = enc({ aud: audience, exp: now + 12 * 60 * 60, sub: "mailto:farukislamyt@gmail.com" });
     const unsigned = header + "." + payload;
