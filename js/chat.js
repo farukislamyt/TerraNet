@@ -94,7 +94,8 @@ function buildChatUI(root) {
   $("chat-search").addEventListener("input", () => {
     clearTimeout(chatSearchTimer);
     const query = $("chat-search").value.trim();
-    if (!query) { searchMatches.clear(); renderChatList(); return; }
+    searchMatches.clear();
+    if (!query) { renderChatList(); return; }
     renderChatList();
     chatSearchTimer = setTimeout(() => searchChats(query), 280);
   });
@@ -176,6 +177,14 @@ async function loadChats() {
     $("chat-list").replaceChildren(node("p", "profile-empty", error.message));
   } finally { loading = false; }
 }
+function updatePeerStatus(lastActiveAt) {
+  const status = $("chat-peer-status");
+  if (!status) return;
+  const elapsed = Date.now() - Number(lastActiveAt || 0);
+  if (elapsed >= 0 && elapsed < 90000) status.textContent = "Online";
+  else if (lastActiveAt) status.textContent = "Last seen " + formatTime(lastActiveAt);
+  else status.textContent = "Status unavailable";
+}
 function openChat(friend, updateRoute = true) {
   activeFriend = friend;
   if (updateRoute) history.pushState({ terranetPage: "chats", chatId: friend.id }, "", "#chats/" + friend.id);
@@ -183,7 +192,7 @@ function openChat(friend, updateRoute = true) {
   $("chat-thread-view").hidden = false;
   $("chat-avatar").textContent = initials(friend.name);
   $("chat-peer-name").textContent = friend.name;
-  $("chat-peer-status").textContent = "TerraNet friend";
+  updatePeerStatus(friend.lastActiveAt);
   $("chat-message-input").value = "";
   resizeComposer();
   $("chat-message-input").focus();
@@ -324,6 +333,7 @@ async function loadMessages(forceBottom = false) {
       method: "POST",
       body: JSON.stringify(authBody({ friendId: activeFriend.id }))
     });
+    if (data.friend?.lastActiveAt) { activeFriend.lastActiveAt = data.friend.lastActiveAt; updatePeerStatus(activeFriend.lastActiveAt); }
     renderMessages(data.messages || [], forceBottom);
     loadChats();
   } catch (error) {
@@ -366,7 +376,7 @@ function resizeComposer() {
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(() => {
-    if (document.hidden || location.hash !== "#chats") return;
+    if (document.hidden || !location.hash.startsWith("#chats")) return;
     if (activeFriend) loadMessages();
     else loadChats();
   }, 5000);
@@ -393,7 +403,7 @@ export function initChatPage() {
     if (event.key === SESSION_KEY) { session = readSession(); loadChats(); }
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && location.hash === "#chats") {
+    if (!document.hidden && location.hash.startsWith("#chats")) {
       if (activeFriend) loadMessages();
       else loadChats();
     }
