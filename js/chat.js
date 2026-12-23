@@ -24,7 +24,7 @@ function chatRouteId() {
 }
 function isChatsRoute() {
   const relative = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length) : "";
-  return /^chats(?:\/|$)/i.test(relative) || isChatsRoute();
+  return /^chats(?:\/|$)/i.test(relative) || location.hash.startsWith("#chats");
 }
 
 function readSession() {
@@ -414,7 +414,7 @@ export function initChatPage() {
     if (event.key === SESSION_KEY) { session = readSession(); loadChats(); }
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && location.hash.startsWith("#chats")) {
+    if (!document.hidden && isChatsRoute()) {
       if (activeFriend) loadMessages();
       else loadChats();
     }
