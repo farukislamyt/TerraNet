@@ -100,15 +100,15 @@ function showPage(id, push = true, chatId = null) {
 function routeFromLocation() {
   const fallbackRoute = new URLSearchParams(location.search).get("__route");
   if (fallbackRoute) {
-    const cleanRoute = fallbackRoute.replace(/^\\/+/, "");
+    const cleanRoute = fallbackRoute.replace(/^\/+/, "");
     history.replaceState(history.state, "", APP_BASE + cleanRoute);
   }
   const relativePath = location.pathname.startsWith(APP_BASE)
     ? location.pathname.slice(APP_BASE.length)
     : "";
-  const pathMatch = relativePath.match(/^chats(?:\\/(TN-[a-f0-9]{20}))?\\/?$/i);
+  const pathMatch = relativePath.match(/^chats(?:\/(TN-[a-f0-9]{20}))?\/?$/i);
   if (pathMatch) return { page: "chats", chatId: pathMatch[1]?.toUpperCase() || null };
-  const legacyMatch = location.hash.match(/^#chats(?:\\/(TN-[a-f0-9]{20}))?$/i);
+  const legacyMatch = location.hash.match(/^#chats(?:\/(TN-[a-f0-9]{20}))?$/i);
   if (legacyMatch) return { page: "chats", chatId: legacyMatch[1]?.toUpperCase() || null };
   const id = location.hash.slice(1);
   return { page: pages.some(page => page.id === id) ? id : "discover", chatId: null };
