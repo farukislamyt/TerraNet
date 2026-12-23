@@ -67,12 +67,14 @@ export function renderPageHeader(root, {
     theme.className = "icon-button";
     theme.type = "button";
     theme.setAttribute("aria-label", "Toggle theme");
+    theme.dataset.role = "theme-toggle";
     theme.append(makeHeaderIcon(document.body.classList.contains("light") ? "moon" : "sun"));
     theme.addEventListener("click", () => {
       const light = document.body.classList.toggle("light");
       localStorage.setItem("terranet-theme", light ? "light" : "dark");
-      document.querySelectorAll(".theme-toggle-icon").forEach(node => node.remove());
-      theme.replaceChildren(makeHeaderIcon(light ? "moon" : "sun"));
+      document.querySelectorAll('[data-role="theme-toggle"]').forEach(button => {
+        button.replaceChildren(makeHeaderIcon(light ? "moon" : "sun"));
+      });
     });
     actions.append(theme);
   }
