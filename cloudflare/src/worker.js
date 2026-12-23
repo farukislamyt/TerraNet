@@ -409,7 +409,7 @@ export class TerraDirectory extends DurableObject {
       try {
         const token = await this.vapidToken(subscription.endpoint);
         const body = await this.encryptPushPayload(subscription, {
-          ...message, url: eventType === "chat-message" ? "./#chats" : "./#profile-section", timestamp: Date.now()
+          ...message, url: eventType === "chat-message" ? "./#chats" : "./#friends", timestamp: Date.now()
         });
         const response = await fetch(subscription.endpoint, {
           method: "POST",
