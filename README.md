@@ -69,7 +69,7 @@ A network supports one creator and one joining device in this first phase. The c
 
 Included: Create Network, Connect Network, anonymous session tokens, WebSocket signaling, WebRTC connection establishment, automatic session restoration/reconnect, and Leave Network.
 
-Not included yet: messaging, audio/video calls, file transfer, multi-peer rooms, TURN relay, account identity, and peer identity verification.
+Not included yet: audio/video calls, file transfer, multi-peer rooms, TURN relay, account identity, and peer identity verification. One-to-one text chat is implemented; chat history is stored in dedicated Durable Objects.
 
 
 ## Anonymous profiles and friends
@@ -84,6 +84,24 @@ Not included yet: messaging, audio/video calls, file transfer, multi-peer rooms,
 
 The Cloudflare Worker uses a shared `TerraDirectory` Durable Object for profile and friend data. The initial directory is centralized and subject to Cloudflare's free-plan usage limits; it is not unlimited.
 
+
+## Storage architecture
+
+TerraNet separates user identity data from conversation history:
+
+- **TerraDirectory Durable Object:** profile records, hashed session-token verifiers, friend lists, friend requests, and push subscriptions.
+- **TerraChat Durable Objects:** each one-to-one conversation has its own Durable Object, keyed by the two profile IDs in sorted order. Messages, read markers, delivery state, edits, deletions, and reactions are stored there.
+- **Browser Local Storage:** only the anonymous session token/profile ID and local app state. It is not the authoritative database.
+- **GitHub Pages:** static application files only; it does not store user records or messages.
+- **Cloudflare R2 (planned for file sharing):** binary photos, videos, and documents will be stored separately from Durable Object records. R2 is not connected yet; file upload/download is not enabled in this release.
+
+### Existing chat-history migration
+
+When a conversation is first opened or receives a new message after this update, TerraNet checks for its legacy messages in the old directory storage and imports them into that conversation's dedicated `TerraChat` Durable Object. The migration is idempotent and keeps existing messages available. New messages are written to the dedicated chat object. The old copy is retained during this compatibility step; do not manually delete Durable Object data.
+
+### File-storage rollout
+
+Before enabling file sharing, create an R2 bucket in the Cloudflare dashboard and add a Worker R2 binding named `FILES` in `cloudflare/wrangler.toml`. File metadata should be stored with the conversation, while file bytes belong in R2. Upload/download endpoints must authenticate the sender, verify friendship, enforce size/type limits, and authorize downloads. Until those endpoints and the binding are implemented, do not upload private files to TerraNet.
 
 ## PWA push notifications
 
