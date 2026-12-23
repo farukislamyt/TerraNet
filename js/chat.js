@@ -13,6 +13,8 @@ let replyTarget = null;
 let editTarget = null;
 let allMessages = [];
 let messageSearch = "";
+let chatSearchTimer = null;
+let searchMatches = new Map();
 
 function readSession() {
   try {
@@ -69,14 +71,14 @@ function buildChatUI(root) {
           <button class="secondary-button chat-refresh" id="chat-refresh" type="button" aria-label="Refresh chats">↻</button>
         </div>
         <label class="sr-only" for="chat-search">Search chats</label>
-        <input id="chat-search" class="chat-search" type="search" placeholder="Search friends…" autocomplete="off">
+        <input id="chat-search" class="chat-search" type="search" placeholder="Search people or messages…" autocomplete="off">
         <div id="chat-list" class="chat-list" aria-live="polite"><p class="profile-empty">Loading conversations…</p></div>
       </section>
       <section class="chat-thread-view" id="chat-thread-view" hidden>
         <header class="chat-thread-header">
           <button class="chat-back" id="chat-back" type="button" aria-label="Back to conversations">←</button>
           <div class="chat-avatar" id="chat-avatar">?</div>
-          <div class="chat-peer"><strong id="chat-peer-name">Friend</strong><small id="chat-peer-id"></small></div>
+          <div class="chat-peer"><strong id="chat-peer-name">Friend</strong><small id="chat-peer-status">TerraNet friend</small></div>
         </header>
         <input id="chat-message-search" class="chat-message-search" type="search" placeholder="Search in this conversation…" aria-label="Search messages">
         <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="profile-empty">Loading messages…</p></div>
@@ -89,16 +91,23 @@ function buildChatUI(root) {
       </section>
     </div>`;
   $("chat-refresh").addEventListener("click", loadChats);
-  $("chat-search").addEventListener("input", renderChatList);
+  $("chat-search").addEventListener("input", () => {
+    clearTimeout(chatSearchTimer);
+    const query = $("chat-search").value.trim();
+    if (!query) { searchMatches.clear(); renderChatList(); return; }
+    renderChatList();
+    chatSearchTimer = setTimeout(() => searchChats(query), 280);
+  });
   $("chat-back").addEventListener("click", closeChat);
   $("chat-composer").addEventListener("submit", sendMessage);
+  $("chat-message-input").addEventListener("input", resizeComposer);
   $("chat-message-search").addEventListener("input", event => { messageSearch = event.target.value.trim().toLowerCase(); renderMessages(allMessages); });
 }
 function renderChatList() {
   const box = $("chat-list");
   if (!box) return;
   const query = $("chat-search").value.trim().toLowerCase();
-  const filtered = chats.filter(item => item.friend.name.toLowerCase().includes(query));
+  const filtered = chats.filter(item => item.friend.name.toLowerCase().includes(query) || searchMatches.has(item.friend.id));
   box.replaceChildren();
   if (!session) {
     const empty = node("div", "chat-empty");
@@ -119,14 +128,18 @@ function renderChatList() {
     const row = node("button", "chat-list-item");
     row.type = "button";
     if (activeFriend?.id === item.friend.id) row.classList.add("active");
+    if (item.unread > 0) row.classList.add("has-unread");
     const avatar = node("span", "chat-avatar", initials(item.friend.name));
     const details = node("span", "chat-list-details");
     const top = node("span", "chat-list-top");
     top.append(node("strong", "", item.friend.name));
     if (item.lastMessage) top.append(node("time", "", formatTime(item.lastMessage.createdAt)));
-    const preview = item.lastMessage
-      ? (item.lastMessage.fromId === session.profileId ? "You: " : "") + item.lastMessage.text
-      : "Start a conversation";
+    const match = searchMatches.get(item.friend.id);
+    const preview = match
+      ? "Match: " + match.text
+      : item.lastMessage
+        ? (item.lastMessage.fromId === session.profileId ? "You: " : "") + item.lastMessage.text
+        : "Start a conversation";
     const bottom = node("span", "chat-list-bottom");
     bottom.append(node("span", "chat-preview", preview));
     if (item.unread) bottom.append(node("span", "chat-unread", String(item.unread)));
@@ -135,6 +148,15 @@ function renderChatList() {
     row.addEventListener("click", () => openChat(item.friend));
     box.append(row);
   }
+}
+async function searchChats(query) {
+  if (!session || query.length < 2) return;
+  try {
+    const data = await api("/api/chats/search", { method: "POST", body: JSON.stringify(authBody({ query })) });
+    if ($("chat-search")?.value.trim() !== query) return;
+    searchMatches = new Map((data.results || []).map(item => [item.friend.id, item.message]));
+    renderChatList();
+  } catch (error) { showToast(error.message); }
 }
 async function loadChats() {
   if (loading) return;
@@ -145,23 +167,31 @@ async function loadChats() {
     const data = await api("/api/chats/list", { method: "POST", body: JSON.stringify(authBody()) });
     chats = Array.isArray(data.chats) ? data.chats : [];
     renderChatList();
+    const routeId = location.hash.match(/^#chats\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase();
+    if (routeId && !activeFriend) {
+      const match = chats.find(item => item.friend.id === routeId);
+      if (match) openChat(match.friend, false);
+    }
   } catch (error) {
     $("chat-list").replaceChildren(node("p", "profile-empty", error.message));
   } finally { loading = false; }
 }
-function openChat(friend) {
+function openChat(friend, updateRoute = true) {
   activeFriend = friend;
+  if (updateRoute) history.pushState({ terranetPage: "chats", chatId: friend.id }, "", "#chats/" + friend.id);
   $("chat-list-view").hidden = true;
   $("chat-thread-view").hidden = false;
   $("chat-avatar").textContent = initials(friend.name);
   $("chat-peer-name").textContent = friend.name;
-  $("chat-peer-id").textContent = friend.id;
+  $("chat-peer-status").textContent = "TerraNet friend";
   $("chat-message-input").value = "";
+  resizeComposer();
   $("chat-message-input").focus();
   loadMessages(true);
 }
 function closeChat() {
   activeFriend = null;
+  history.pushState({ terranetPage: "chats" }, "", "#chats");
   $("chat-thread-view").hidden = true;
   $("chat-list-view").hidden = false;
   renderChatList();
@@ -250,6 +280,13 @@ function renderMessages(messages, forceBottom = false) {
         $("chat-message-input").focus();
       });
       actions.append(reply);
+      const copy = node("button", "", "Copy");
+      copy.type = "button";
+      copy.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(message.text || ""); showToast("Message copied"); }
+        catch { showToast("Copy is not available in this browser."); }
+      });
+      actions.append(copy);
       for (const emoji of ["👍", "❤️", "😂"]) {
         const react = node("button", "", emoji);
         react.type = "button";
@@ -320,6 +357,12 @@ async function sendMessage(event) {
   } catch (error) { showToast(error.message); }
   finally { button.disabled = false; input.focus(); }
 }
+function resizeComposer() {
+  const input = $("chat-message-input");
+  if (!input) return;
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+}
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(() => {
@@ -339,7 +382,11 @@ export function initChatPage() {
     if (event.detail?.page === "chats") {
       session = readSession();
       loadChats();
-      if (activeFriend) loadMessages();
+      const routeId = event.detail?.chatId || location.hash.match(/^#chats\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase();
+      if (routeId) {
+        const found = chats.find(item => item.friend.id === routeId);
+        if (found) openChat(found.friend, false);
+      } else if (activeFriend) { activeFriend = null; $("chat-thread-view").hidden = true; $("chat-list-view").hidden = false; }
     }
   });
   window.addEventListener("storage", event => {
