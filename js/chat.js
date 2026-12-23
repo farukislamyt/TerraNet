@@ -15,6 +15,17 @@ let allMessages = [];
 let messageSearch = "";
 let chatSearchTimer = null;
 let searchMatches = new Map();
+const APP_BASE = new URL("./", document.baseURI).pathname;
+function chatRouteId() {
+  const relative = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length) : "";
+  return relative.match(/^chats\\/(TN-[a-f0-9]{20})\\/?$/i)?.[1]?.toUpperCase()
+    || location.hash.match(/^#chats\\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase()
+    || null;
+}
+function isChatsRoute() {
+  const relative = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length) : "";
+  return /^chats(?:\\/|$)/i.test(relative) || isChatsRoute();
+}
 
 function readSession() {
   try {
@@ -187,7 +198,7 @@ function updatePeerStatus(lastActiveAt) {
 }
 function openChat(friend, updateRoute = true) {
   activeFriend = friend;
-  if (updateRoute) history.pushState({ terranetPage: "chats", chatId: friend.id }, "", "#chats/" + friend.id);
+  if (updateRoute) history.pushState({ terranetPage: "chats", chatId: friend.id }, "", APP_BASE + "chats/" + friend.id);
   $("chat-list-view").hidden = true;
   $("chat-thread-view").hidden = false;
   $("chat-avatar").textContent = initials(friend.name);
@@ -200,7 +211,7 @@ function openChat(friend, updateRoute = true) {
 }
 function closeChat() {
   activeFriend = null;
-  history.pushState({ terranetPage: "chats" }, "", "#chats");
+  history.pushState({ terranetPage: "chats" }, "", APP_BASE + "chats");
   $("chat-thread-view").hidden = true;
   $("chat-list-view").hidden = false;
   renderChatList();
@@ -376,7 +387,7 @@ function resizeComposer() {
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(() => {
-    if (document.hidden || !location.hash.startsWith("#chats")) return;
+    if (document.hidden || !isChatsRoute()) return;
     if (activeFriend) loadMessages();
     else loadChats();
   }, 5000);
