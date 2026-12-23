@@ -78,10 +78,10 @@ for (const page of pages) {
   });
 }
 
-function showPage(id, push = true) {
+function showPage(id, push = true, chatId = null) {
   if (!pages.some(page => page.id === id)) id = "discover";
   currentPage = id;
-  window.dispatchEvent(new CustomEvent("terranet:pagechange", { detail: { page: id } }));
+  window.dispatchEvent(new CustomEvent("terranet:pagechange", { detail: { page: id, chatId } }));
   for (const page of pages) {
     const view = pageRoots[page.id].section;
     view.hidden = page.id !== id;
@@ -93,12 +93,18 @@ function showPage(id, push = true) {
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
+function routeFromHash() {
+  const match = location.hash.match(/^#chats(?:\/(TN-[a-f0-9]{20}))?$/i);
+  if (match) return { page: "chats", chatId: match[1]?.toUpperCase() || null };
+  const id = location.hash.slice(1);
+  return { page: pages.some(page => page.id === id) ? id : "discover", chatId: null };
+}
 window.addEventListener("popstate", () => {
-  const hash = location.hash.slice(1);
-  showPage(pages.some(page => page.id === hash) ? hash : "discover", false);
+  const route = routeFromHash();
+  showPage(route.page, false, route.chatId);
 });
-const initial = location.hash.slice(1);
-showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
+const initial = routeFromHash();
+showPage(initial.page, false, initial.chatId);
 
 function paintConnectionStatus() {
   const status = document.querySelector('.page-header-root [data-role="server-status"]');
