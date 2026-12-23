@@ -177,13 +177,22 @@ export class TerraChat extends DurableObject {
     if (path === "/import" && request.method === "POST") {
       if (await this.ctx.storage.get("legacy-migrated")) return json({ ok: true, skipped: true });
       const body = await request.json();
+      let imported = 0;
       for (const message of (Array.isArray(body.messages) ? body.messages : [])) {
         if (!message?.id || !Number.isFinite(message.createdAt)) continue;
         const key = "message:" + String(message.createdAt).padStart(13, "0") + ":" + message.id;
         await this.ctx.storage.put(key, message);
+        imported++;
       }
-      await this.ctx.storage.put("legacy-migrated", true);
-      return json({ ok: true, imported: Array.isArray(body.messages) ? body.messages.length : 0 });
+      if (body.readMarkers && typeof body.readMarkers === "object") {
+        for (const [profileId, readAt] of Object.entries(body.readMarkers)) {
+          if (typeof profileId === "string" && Number.isFinite(readAt)) {
+            await this.ctx.storage.put("read:" + profileId, readAt);
+          }
+        }
+      }
+      if (body.complete === true) await this.ctx.storage.put("legacy-migrated", true);
+      return json({ ok: true, imported, complete: body.complete === true });
     }
     if (path === "/summary" && request.method === "POST") {
       const body = await request.json();
@@ -434,13 +443,32 @@ export class TerraDirectory extends DurableObject {
     const data = await status.json();
     if (data.migrated) return;
     const prefix = "message:" + conversationId + ":";
-    const legacy = await this.ctx.storage.list({ prefix, limit: 1000 });
-    const messages = Array.from(legacy.values());
-    const response = await stub.fetch("https://chat.internal/import", {
+    let startAfter;
+    while (true) {
+      const options = { prefix, limit: 100 };
+      if (startAfter) options.startAfter = startAfter;
+      const batch = await this.ctx.storage.list(options);
+      const messages = Array.from(batch.values());
+      if (messages.length) {
+        const response = await stub.fetch("https://chat.internal/import", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messages })
+        });
+        if (!response.ok) throw new Error("Could not migrate existing chat history.");
+        startAfter = Array.from(batch.keys()).at(-1);
+      }
+      if (messages.length < 100) break;
+    }
+    const readMarkers = {};
+    for (const profileId of conversationId.split("_")) {
+      const readAt = await this.ctx.storage.get("chatread:" + conversationId + ":" + profileId);
+      if (Number.isFinite(readAt)) readMarkers[profileId] = readAt;
+    }
+    const completed = await stub.fetch("https://chat.internal/import", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ messages })
+      body: JSON.stringify({ readMarkers, complete: true })
     });
-    if (!response.ok) throw new Error("Could not migrate existing chat history.");
+    if (!completed.ok) throw new Error("Could not finalize chat-history migration.");
   }
   async authenticate(body) {
     if (!body || typeof body.profileId !== "string" || typeof body.token !== "string") return null;
