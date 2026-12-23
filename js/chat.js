@@ -378,6 +378,14 @@ async function loadMessages(forceBottom = false) {
     });
     if (data.friend?.lastActiveAt) { activeFriend.lastActiveAt = data.friend.lastActiveAt; updatePeerStatus(activeFriend.lastActiveAt); }
     renderMessages(data.messages || [], forceBottom);
+    // Reading is acknowledged separately so the sender can observe Delivered
+    // before the recipient actually opens the conversation.
+    if ((data.messages || []).some(message => message.fromId !== session.profileId && !message.deletedAt)) {
+      api("/api/chats/read", {
+        method: "POST",
+        body: JSON.stringify(authBody({ friendId: activeFriend.id }))
+      }).catch(error => console.warn("Read receipt update failed:", error));
+    }
     loadChats();
   } catch (error) {
     $("chat-messages").replaceChildren(node("p", "profile-empty", error.message));
