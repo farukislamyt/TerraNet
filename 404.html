@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Opening TerraNet…</title>
+</head>
+<body>
+  <p>Opening TerraNet…</p>
+  <script>
+    (function () {
+      var base = "/TerraNet/";
+      var path = window.location.pathname;
+      var route = path.indexOf(base) === 0 ? path.slice(base.length) : "";
+      if (!route) route = "chats";
+      window.location.replace(base + "?__route=" + encodeURIComponent("/" + route));
+    })();
+  </script>
+</body>
+</html>
