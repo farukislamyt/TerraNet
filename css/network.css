@@ -150,8 +150,8 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 @media(max-width:700px){.notification-settings{align-items:flex-start}.notification-settings .secondary-button{min-width:82px}}
 
 
-/* Shared sticky application chrome */
-#page-header-root{position:sticky;top:0;z-index:30}
+/* Each page owns its own sticky header; there is no global header. */
+.page-header-root{position:sticky;top:0;z-index:30}
 .page-header{height:60px;padding:0 max(16px,calc((100vw - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);background:var(--bg)}
 .page-header-left,.page-header-actions{display:flex;align-items:center;gap:12px;min-width:0}
 .page-title{font-size:17px;line-height:1.2;font-weight:700;letter-spacing:-.35px;margin:0}
