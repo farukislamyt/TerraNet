@@ -18,13 +18,13 @@ let searchMatches = new Map();
 const APP_BASE = new URL("./", document.baseURI).pathname;
 function chatRouteId() {
   const relative = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length) : "";
-  return relative.match(/^chats\\/(TN-[a-f0-9]{20})\\/?$/i)?.[1]?.toUpperCase()
-    || location.hash.match(/^#chats\\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase()
+  return relative.match(/^chats\/(TN-[a-f0-9]{20})\/?$/i)?.[1]?.toUpperCase()
+    || location.hash.match(/^#chats\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase()
     || null;
 }
 function isChatsRoute() {
   const relative = location.pathname.startsWith(APP_BASE) ? location.pathname.slice(APP_BASE.length) : "";
-  return /^chats(?:\\/|$)/i.test(relative) || isChatsRoute();
+  return /^chats(?:\/|$)/i.test(relative) || isChatsRoute();
 }
 
 function readSession() {
@@ -179,7 +179,7 @@ async function loadChats() {
     const data = await api("/api/chats/list", { method: "POST", body: JSON.stringify(authBody()) });
     chats = Array.isArray(data.chats) ? data.chats : [];
     renderChatList();
-    const routeId = location.hash.match(/^#chats\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase();
+    const routeId = chatRouteId();
     if (routeId && !activeFriend) {
       const match = chats.find(item => item.friend.id === routeId);
       if (match) openChat(match.friend, false);
@@ -403,7 +403,7 @@ export function initChatPage() {
     if (event.detail?.page === "chats") {
       session = readSession();
       loadChats();
-      const routeId = event.detail?.chatId || location.hash.match(/^#chats\/(TN-[a-f0-9]{20})$/i)?.[1]?.toUpperCase();
+      const routeId = event.detail?.chatId || chatRouteId();
       if (routeId) {
         const found = chats.find(item => item.friend.id === routeId);
         if (found) openChat(found.friend, false);
