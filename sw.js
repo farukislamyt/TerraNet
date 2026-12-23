@@ -1,4 +1,4 @@
-const CACHE_NAME = "terranet-shell-v21";
+const CACHE_NAME = "terranet-shell-v22";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -36,10 +36,13 @@ self.addEventListener("fetch", event => {
     return;
   }
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).then(response => {
-      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("./index.html", response.clone()));
-      return response;
-    }).catch(async () => (await caches.match(request)) || (await caches.match("./offline.html"))));
+    event.respondWith(fetch(request).then(async response => {
+      const page = response.status === 404
+        ? await fetch(new URL("./index.html", self.registration.scope))
+        : response;
+      if (page.ok) caches.open(CACHE_NAME).then(cache => cache.put("./index.html", page.clone()));
+      return page;
+    }).catch(async () => (await caches.match(request)) || (await caches.match("./index.html")) || (await caches.match("./offline.html"))));
     return;
   }
   event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
