@@ -90,15 +90,22 @@ function buildChatUI(root) {
           <button class="chat-back" id="chat-back" type="button" aria-label="Back to conversations">←</button>
           <div class="chat-avatar" id="chat-avatar">?</div>
           <div class="chat-peer"><strong id="chat-peer-name">Friend</strong><small id="chat-peer-status">TerraNet friend</small></div>
+          <div class="chat-menu-wrap">
+            <button class="chat-menu-trigger" id="chat-menu-trigger" type="button" aria-label="Conversation options" aria-expanded="false" aria-controls="chat-menu">⋮</button>
+            <div class="chat-menu" id="chat-menu" hidden>
+              <button type="button" data-chat-action="copy-id">Copy profile ID</button>
+              <button type="button" data-chat-action="refresh">Refresh messages</button>
+              <button type="button" data-chat-action="close">Close conversation</button>
+              <div class="chat-menu-note">Messages are stored on TerraNet servers. End-to-end encryption is not enabled yet.</div>
+            </div>
+          </div>
         </header>
-        <input id="chat-message-search" class="chat-message-search" type="search" placeholder="Search in this conversation…" aria-label="Search messages">
         <div class="chat-messages" id="chat-messages" aria-live="polite"><p class="profile-empty">Loading messages…</p></div>
         <div class="chat-compose-context" id="chat-compose-context" hidden></div>
         <form class="chat-composer" id="chat-composer">
           <textarea id="chat-message-input" rows="1" maxlength="4000" placeholder="Write a message…" required></textarea>
           <button class="chat-send" id="chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"/></svg></button>
         </form>
-        <p class="chat-encryption-note">Messages are stored on TerraNet servers. End-to-end encryption is not enabled yet.</p>
       </section>
     </div>`;
   $("chat-refresh").addEventListener("click", loadChats);
@@ -111,9 +118,31 @@ function buildChatUI(root) {
     chatSearchTimer = setTimeout(() => searchChats(query), 280);
   });
   $("chat-back").addEventListener("click", closeChat);
+  $("chat-menu-trigger").addEventListener("click", () => {
+    const menu = $("chat-menu");
+    menu.hidden = !menu.hidden;
+    $("chat-menu-trigger").setAttribute("aria-expanded", String(!menu.hidden));
+  });
+  $("chat-menu").addEventListener("click", async event => {
+    const action = event.target.closest("[data-chat-action]")?.dataset.chatAction;
+    if (!action) return;
+    $("chat-menu").hidden = true;
+    $("chat-menu-trigger").setAttribute("aria-expanded", "false");
+    if (action === "refresh") await loadMessages(true);
+    if (action === "close") closeChat();
+    if (action === "copy-id" && activeFriend) {
+      try { await navigator.clipboard.writeText(activeFriend.id); showToast("Profile ID copied"); }
+      catch { showToast("Copy is not available in this browser."); }
+    }
+  });
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".chat-menu-wrap") && $("chat-menu") && !$("chat-menu").hidden) {
+      $("chat-menu").hidden = true;
+      $("chat-menu-trigger")?.setAttribute("aria-expanded", "false");
+    }
+  });
   $("chat-composer").addEventListener("submit", sendMessage);
   $("chat-message-input").addEventListener("input", resizeComposer);
-  $("chat-message-search").addEventListener("input", event => { messageSearch = event.target.value.trim().toLowerCase(); renderMessages(allMessages); });
 }
 function renderChatList() {
   const box = $("chat-list");
@@ -203,6 +232,8 @@ function openChat(friend, updateRoute = true) {
   $("chat-thread-view").hidden = false;
   $("chat-avatar").textContent = initials(friend.name);
   $("chat-peer-name").textContent = friend.name;
+  $("chat-menu").hidden = true;
+  $("chat-menu-trigger").setAttribute("aria-expanded", "false");
   updatePeerStatus(friend.lastActiveAt);
   $("chat-message-input").value = "";
   resizeComposer();
@@ -213,6 +244,7 @@ function closeChat() {
   activeFriend = null;
   history.pushState({ terranetPage: "chats" }, "", APP_BASE + "chats");
   $("chat-thread-view").hidden = true;
+  $("chat-menu").hidden = true;
   $("chat-list-view").hidden = false;
   renderChatList();
   loadChats();
