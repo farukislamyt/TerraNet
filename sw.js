@@ -1,4 +1,4 @@
-const CACHE_NAME = "terranet-shell-v19";
+const CACHE_NAME = "terranet-shell-v20";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -62,7 +62,7 @@ self.addEventListener("push", event => {
       badge: "./assets/icons/icon.svg",
       tag: payload.tag || "terranet-activity",
       renotify: true,
-      data: { url: payload.url || "./#profile-section" },
+      data: { url: payload.url || "./#discover" },
       vibrate: [120, 60, 120]
     };
     await self.registration.showNotification(title, options);
@@ -71,13 +71,23 @@ self.addEventListener("push", event => {
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "./#profile-section", self.location.origin).href;
+  const scopeUrl = new URL(self.registration.scope);
+  let targetUrl;
+  try {
+    targetUrl = new URL(event.notification.data?.url || "./#discover", scopeUrl);
+    if (targetUrl.origin !== scopeUrl.origin || !targetUrl.pathname.startsWith(scopeUrl.pathname)) {
+      targetUrl = new URL("./#discover", scopeUrl);
+    }
+  } catch {
+    targetUrl = new URL("./#discover", scopeUrl);
+  }
+  const target = targetUrl.href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
-      if ("focus" in client) {
-        await client.focus();
-        if ("navigate" in client) await client.navigate(target);
+      if (new URL(client.url).origin === scopeUrl.origin && new URL(client.url).pathname.startsWith(scopeUrl.pathname)) {
+        if ("focus" in client) await client.focus();
+        if ("navigate" in client && client.url !== target) await client.navigate(target);
         return;
       }
     }
