@@ -489,6 +489,8 @@ export class TerraDirectory extends DurableObject {
     if (!body || typeof body.profileId !== "string" || typeof body.token !== "string") return null;
     const record = await this.ctx.storage.get("profile:" + body.profileId.toUpperCase());
     if (!record || record.tokenHash !== await this.hash(body.token)) return null;
+    record.lastActiveAt = Date.now();
+    await this.ctx.storage.put("profile:" + record.id, record);
     return record;
   }
   async fetch(request) {
@@ -661,7 +663,7 @@ export class TerraDirectory extends DurableObject {
           body: JSON.stringify({ profileId: record.id })
         });
         const summary = await response.json();
-        return { friend: { id: friend.id, name: friend.name }, ...summary };
+        return { friend: { id: friend.id, name: friend.name, lastActiveAt: friend.lastActiveAt || null }, ...summary };
       }));
       const visible = chats.filter(Boolean);
       visible.sort((a, b) => (b.lastMessage?.createdAt || 0) - (a.lastMessage?.createdAt || 0));
@@ -681,7 +683,7 @@ export class TerraDirectory extends DurableObject {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ profileId: record.id, friendId })
       });
-      return json({ ...(await response.json()), friend: { id: friend.id, name: friend.name } }, response.status);
+      return json({ ...(await response.json()), friend: { id: friend.id, name: friend.name, lastActiveAt: friend.lastActiveAt || null } }, response.status);
     }
     if (path === "/api/chats/message-action" && request.method === "POST") {
       const body = await this.readJson(request), actor = await this.authenticate(body);
