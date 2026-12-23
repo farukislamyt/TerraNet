@@ -194,6 +194,21 @@ export class TerraChat extends DurableObject {
       if (body.complete === true) await this.ctx.storage.put("legacy-migrated", true);
       return json({ ok: true, imported, complete: body.complete === true });
     }
+    if (path === "/search" && request.method === "GET") {
+      const query = (url.searchParams.get("q") || "").trim().toLowerCase();
+      if (query.length < 2 || query.length > 100) return json({ results: [] });
+      const profileId = url.searchParams.get("profileId") || "";
+      const stored = await this.ctx.storage.list({ prefix: "message:", reverse: true, limit: 1000 });
+      const results = [];
+      for (const message of stored.values()) {
+        if (message.fromId !== profileId && message.toId !== profileId) continue;
+        if ((message.text || "").toLowerCase().includes(query) || (message.replyTo?.text || "").toLowerCase().includes(query)) {
+          results.push({ id: message.id, text: message.deletedAt ? "This message was deleted" : (message.text || "").slice(0, 180), createdAt: message.createdAt, fromId: message.fromId });
+          if (results.length >= 20) break;
+        }
+      }
+      return json({ results });
+    }
     if (path === "/summary" && request.method === "POST") {
       const body = await request.json();
       const stored = await this.ctx.storage.list({ prefix: "message:", reverse: true, limit: 1 });
@@ -613,6 +628,25 @@ export class TerraDirectory extends DurableObject {
       return json({ ok: true });
     }
 
+    if (path === "/api/chats/search" && request.method === "POST") {
+      const body = await this.readJson(request), record = await this.authenticate(body);
+      if (!record) return json({ error: "Profile session is invalid." }, 401);
+      const query = typeof body.query === "string" ? body.query.trim().slice(0, 100) : "";
+      if (query.length < 2) return json({ results: [] });
+      const results = [];
+      for (const item of (record.friends || [])) {
+        const friend = await this.ctx.storage.get("profile:" + item.id);
+        if (!friend || !(friend.friends || []).some(entry => entry.id === record.id)) continue;
+        const conversationId = [record.id, friend.id].sort().join("_");
+        const stub = await this.chatStore(conversationId);
+        await this.ensureChatMigration(conversationId, stub);
+        const response = await stub.fetch("https://chat.internal/search?q=" + encodeURIComponent(query) + "&profileId=" + encodeURIComponent(record.id));
+        const data = await response.json();
+        for (const message of (data.results || [])) results.push({ friend: { id: friend.id, name: friend.name }, message });
+      }
+      results.sort((a, b) => b.message.createdAt - a.message.createdAt);
+      return json({ results: results.slice(0, 50) });
+    }
     if (path === "/api/chats/list" && request.method === "POST") {
       const record = await this.authenticate(await this.readJson(request));
       if (!record) return json({ error: "Profile session is invalid." }, 401);
