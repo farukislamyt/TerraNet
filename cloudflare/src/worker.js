@@ -236,7 +236,6 @@ export class TerraChat extends DurableObject {
         }
         messages.push(message);
       }
-      await this.ctx.storage.put("read:" + body.profileId, now);
       const friendReadAt = (await this.ctx.storage.get("read:" + body.friendId)) || 0;
       for (const message of messages) {
         if (message.fromId === body.profileId) {
@@ -244,6 +243,12 @@ export class TerraChat extends DurableObject {
         }
       }
       return json({ messages });
+    }
+    if (path === "/read" && request.method === "POST") {
+      const body = await request.json();
+      const readAt = Date.now();
+      await this.ctx.storage.put("read:" + body.profileId, readAt);
+      return json({ ok: true, readAt });
     }
     if (path === "/send" && request.method === "POST") {
       const body = await request.json(), message = body.message;
@@ -684,6 +689,22 @@ export class TerraDirectory extends DurableObject {
         body: JSON.stringify({ profileId: record.id, friendId })
       });
       return json({ ...(await response.json()), friend: { id: friend.id, name: friend.name, lastActiveAt: friend.lastActiveAt || null } }, response.status);
+    }
+    if (path === "/api/chats/read" && request.method === "POST") {
+      const body = await this.readJson(request), reader = await this.authenticate(body);
+      if (!reader) return json({ error: "Profile session is invalid." }, 401);
+      const friendId = typeof body.friendId === "string" ? body.friendId.toUpperCase() : "";
+      if (!(reader.friends || []).some(item => item.id === friendId)) return json({ error: "You can only read chats with accepted friends." }, 403);
+      const friend = await this.ctx.storage.get("profile:" + friendId);
+      if (!friend || !(friend.friends || []).some(item => item.id === reader.id)) return json({ error: "Friend connection was not found." }, 403);
+      const conversationId = [reader.id, friendId].sort().join("_");
+      const stub = await this.chatStore(conversationId);
+      await this.ensureChatMigration(conversationId, stub);
+      const response = await stub.fetch("https://chat.internal/read", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ profileId: reader.id })
+      });
+      return json(await response.json(), response.status);
     }
     if (path === "/api/chats/message-action" && request.method === "POST") {
       const body = await this.readJson(request), actor = await this.authenticate(body);
