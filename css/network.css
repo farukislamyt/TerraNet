@@ -275,3 +275,12 @@ body.light .profile-visibility[data-visibility=public]{color:var(--success)}
 .chat-message.message-deleted .chat-message-text{font-style:italic;color:var(--muted)}
 
 .chat-compose-context[hidden]{display:none}
+
+/* TerraNet chat list, route and composer refinements */
+.chat-list-item.has-unread{background:color-mix(in srgb,var(--accent) 7%,var(--surface));}
+.chat-list-item.has-unread .chat-list-top strong,.chat-list-item.has-unread .chat-preview{color:var(--text);font-weight:700;}
+.chat-list-item.has-unread .chat-preview{font-weight:600;}
+.chat-peer small{font-size:10px;color:var(--muted);}
+.chat-composer textarea{resize:none;overflow-y:auto;max-height:120px;}
+.chat-thread-view{margin-bottom:0;}
+@media(max-width:700px){.chat-thread-view{height:calc(100dvh - 145px - env(safe-area-inset-bottom));min-height:320px;}}
