@@ -19,44 +19,64 @@ function makeHeaderIcon(name) {
   return svg;
 }
 
-export function renderPageHeader(root, { title, showBack = true, onBack = () => {} }) {
+export function renderPageHeader(root, {
+  title,
+  showBack = false,
+  onBack = () => {},
+  showConnection = false,
+  showTheme = true
+}) {
   root.replaceChildren();
   const header = document.createElement("header");
   header.className = "page-header";
+
   const left = document.createElement("div");
   left.className = "page-header-left";
-  const back = document.createElement("button");
-  back.className = "page-back-button";
-  back.type = "button";
-  back.setAttribute("aria-label", "Go back");
-  back.append(makeHeaderIcon("back"));
-  back.hidden = !showBack;
-  back.addEventListener("click", onBack);
+
+  if (showBack) {
+    const back = document.createElement("button");
+    back.className = "page-back-button";
+    back.type = "button";
+    back.setAttribute("aria-label", "Go back");
+    back.append(makeHeaderIcon("back"));
+    back.addEventListener("click", onBack);
+    left.append(back);
+  }
+
   const heading = document.createElement("h1");
   heading.className = "page-title";
   heading.textContent = title;
-  left.append(back, heading);
+  left.append(heading);
+
   const actions = document.createElement("div");
   actions.className = "page-header-actions";
-  const connection = document.createElement("span");
-  connection.className = "connection";
-  connection.id = "connection-status";
-  connection.dataset.state = "checking";
-  connection.setAttribute("role", "status");
-  connection.setAttribute("aria-live", "polite");
-  connection.innerHTML = '<i id="connection-dot"></i><span id="connection-label">Connecting</span>';
-  const theme = document.createElement("button");
-  theme.className = "icon-button";
-  theme.id = "theme-toggle";
-  theme.type = "button";
-  theme.setAttribute("aria-label", "Toggle theme");
-  theme.append(makeHeaderIcon(document.body.classList.contains("light") ? "moon" : "sun"));
-  theme.addEventListener("click", () => {
-    const light = document.body.classList.toggle("light");
-    localStorage.setItem("terranet-theme", light ? "light" : "dark");
-    theme.replaceChildren(makeHeaderIcon(light ? "moon" : "sun"));
-  });
-  actions.append(connection, theme);
+
+  if (showConnection) {
+    const connection = document.createElement("span");
+    connection.className = "connection";
+    connection.dataset.role = "server-status";
+    connection.dataset.state = "checking";
+    connection.setAttribute("role", "status");
+    connection.setAttribute("aria-live", "polite");
+    connection.innerHTML = '<i></i><span>Connecting</span>';
+    actions.append(connection);
+  }
+
+  if (showTheme) {
+    const theme = document.createElement("button");
+    theme.className = "icon-button";
+    theme.type = "button";
+    theme.setAttribute("aria-label", "Toggle theme");
+    theme.append(makeHeaderIcon(document.body.classList.contains("light") ? "moon" : "sun"));
+    theme.addEventListener("click", () => {
+      const light = document.body.classList.toggle("light");
+      localStorage.setItem("terranet-theme", light ? "light" : "dark");
+      document.querySelectorAll(".theme-toggle-icon").forEach(node => node.remove());
+      theme.replaceChildren(makeHeaderIcon(light ? "moon" : "sun"));
+    });
+    actions.append(theme);
+  }
+
   header.append(left, actions);
   root.append(header);
 }
