@@ -7,6 +7,7 @@ import { initChatPage } from "../chat.js";
 initTheme();
 
 const $ = id => document.getElementById(id);
+const APP_BASE = new URL("./", document.baseURI).pathname;
 const pages = [
   { id: "discover", title: "Discover", icon: "compass", showConnection: true },
   { id: "friends", title: "Friends", icon: "users" },
@@ -89,21 +90,34 @@ function showPage(id, push = true, chatId = null) {
   paintConnectionStatus();
   renderBottomNav(navRoot, pages, id, next => showPage(next));
   document.title = pages.find(page => page.id === id).title + " — TerraNet";
-  if (push) history.pushState({ terranetPage: id }, "", "#" + id);
+  if (push) {
+    const url = id === "chats" ? APP_BASE + "chats" + (chatId ? "/" + chatId : "") : "#" + id;
+    history.pushState({ terranetPage: id, chatId }, "", url);
+  }
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-function routeFromHash() {
-  const match = location.hash.match(/^#chats(?:\/(TN-[a-f0-9]{20}))?$/i);
-  if (match) return { page: "chats", chatId: match[1]?.toUpperCase() || null };
+function routeFromLocation() {
+  const fallbackRoute = new URLSearchParams(location.search).get("__route");
+  if (fallbackRoute) {
+    const cleanRoute = fallbackRoute.replace(/^\\/+/, "");
+    history.replaceState(history.state, "", APP_BASE + cleanRoute);
+  }
+  const relativePath = location.pathname.startsWith(APP_BASE)
+    ? location.pathname.slice(APP_BASE.length)
+    : "";
+  const pathMatch = relativePath.match(/^chats(?:\\/(TN-[a-f0-9]{20}))?\\/?$/i);
+  if (pathMatch) return { page: "chats", chatId: pathMatch[1]?.toUpperCase() || null };
+  const legacyMatch = location.hash.match(/^#chats(?:\\/(TN-[a-f0-9]{20}))?$/i);
+  if (legacyMatch) return { page: "chats", chatId: legacyMatch[1]?.toUpperCase() || null };
   const id = location.hash.slice(1);
   return { page: pages.some(page => page.id === id) ? id : "discover", chatId: null };
 }
 window.addEventListener("popstate", () => {
-  const route = routeFromHash();
+  const route = routeFromLocation();
   showPage(route.page, false, route.chatId);
 });
-const initial = routeFromHash();
+const initial = routeFromLocation();
 showPage(initial.page, false, initial.chatId);
 
 function paintConnectionStatus() {
