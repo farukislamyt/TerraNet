@@ -8,7 +8,7 @@ initTheme();
 
 const $ = id => document.getElementById(id);
 const pages = [
-  { id: "discover", title: "Discover", icon: "compass" },
+  { id: "discover", title: "Discover", icon: "compass", showConnection: true },
   { id: "friends", title: "Friends", icon: "users" },
   { id: "chats", title: "Chats", icon: "message-circle" },
   { id: "files", title: "Files", icon: "folder" },
@@ -16,21 +16,22 @@ const pages = [
 ];
 
 const main = document.querySelector(".main-content");
-const discover = document.createElement("section");
-discover.id = "page-discover";
-discover.className = "app-page";
-const friends = document.createElement("section");
-friends.id = "page-friends";
-friends.className = "app-page";
-const chats = document.createElement("section");
-chats.id = "page-chats";
-chats.className = "app-page";
-const files = document.createElement("section");
-files.id = "page-files";
-files.className = "app-page";
-const profilePage = document.createElement("section");
-profilePage.id = "page-profile";
-profilePage.className = "app-page";
+const createPage = id => {
+  const section = document.createElement("section");
+  section.id = "page-" + id;
+  section.className = "app-page";
+  const headerRoot = document.createElement("div");
+  headerRoot.className = "page-header-root";
+  section.append(headerRoot);
+  return { section, headerRoot };
+};
+
+const pageRoots = Object.fromEntries(pages.map(page => [page.id, createPage(page.id)]));
+const discover = pageRoots.discover.section;
+const friends = pageRoots.friends.section;
+const chats = pageRoots.chats.section;
+const files = pageRoots.files.section;
+const profilePage = pageRoots.profile.section;
 
 const createCard = $("profile-create-card");
 const dashboard = $("profile-dashboard");
@@ -55,52 +56,54 @@ discover.append(directory);
 friends.append(friendsCard);
 socialGrid.remove();
 profilePage.append(createCard, dashboard, searchCard);
-main.replaceChildren(discover, friends, chats, files, profilePage);
+main.replaceChildren(...pages.map(page => pageRoots[page.id].section));
 
 initChatPage();
 files.innerHTML = '<div class="empty-page"><span class="empty-page-icon">▤</span><h2>Files</h2><p>Share documents, photos and videos directly with your friends.</p><span class="coming-soon">Coming soon</span></div>';
 
 let currentPage = "discover";
-const headerRoot = $("page-header-root");
 const navRoot = $("bottom-nav-root");
 
 let connectionState = "checking";
 let healthCheckRunning = false;
 
+for (const page of pages) {
+  const roots = pageRoots[page.id];
+  renderPageHeader(roots.headerRoot, {
+    title: page.title,
+    showBack: page.id !== "discover",
+    onBack: () => showPage("discover"),
+    showConnection: Boolean(page.showConnection),
+    showTheme: true
+  });
+}
 
 function showPage(id, push = true) {
   if (!pages.some(page => page.id === id)) id = "discover";
   currentPage = id;
   window.dispatchEvent(new CustomEvent("terranet:pagechange", { detail: { page: id } }));
   for (const page of pages) {
-    const view = $("page-" + page.id);
+    const view = pageRoots[page.id].section;
     view.hidden = page.id !== id;
   }
-  const meta = pages.find(page => page.id === id);
-  renderPageHeader(headerRoot, {
-    title: meta.title,
-    showBack: id !== "discover",
-    onBack: () => showPage("discover")
-  });
   paintConnectionStatus();
   renderBottomNav(navRoot, pages, id, next => showPage(next));
-  document.title = meta.title + " — TerraNet";
+  document.title = pages.find(page => page.id === id).title + " — TerraNet";
   if (push) history.pushState({ terranetPage: id }, "", "#" + id);
   window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-window.addEventListener("popstate", event => {
+window.addEventListener("popstate", () => {
   const hash = location.hash.slice(1);
   showPage(pages.some(page => page.id === hash) ? hash : "discover", false);
 });
 const initial = location.hash.slice(1);
 showPage(pages.some(page => page.id === initial) ? initial : "discover", false);
 
-
 function paintConnectionStatus() {
-  const status = $("connection-status");
-  const label = $("connection-label");
-  if (!status || !label) return;
+  const status = document.querySelector('.page-header-root [data-role="server-status"]');
+  if (!status) return;
+  const label = status.querySelector("span");
   const labels = { checking: "Connecting", connected: "Connected", failed: "Connection failed" };
   status.dataset.state = connectionState;
   status.title = connectionState === "connected" ? "TerraNet server is reachable" : connectionState === "checking" ? "Checking TerraNet server connection" : "TerraNet server is unreachable";
